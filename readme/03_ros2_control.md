@@ -1,67 +1,296 @@
+# $\color{#00c853}{\text{stm32f4\_system\_interface\_gpio — ROS 2 Control Frequency နှင့် Time Extraction}}$
 
-## $\color{red}{\text{Concept သုံးခု ခွဲခြားခြင်း}}$
+`readme/cpp_sample/stm32f4_system_interface_gpio` package က ROS 2 Humble ၏ `ros2_control` (`SystemInterface` + `GPIOController`) နှင့် Protocol 2 serial data ကို အသုံးပြုထားပါတယ်။ ဒီစာတမ်းမှာ package တစ်ခုလုံးထဲက **frequency အားလုံး**၊ **time/duration အားလုံး** နဲ့ **UART/Protocol 2 timing** များကို စုစည်းပြီး [readme 01](01_bw_frequency_to_sampling_frequency.md) ရဲ့ Control Bandwidth/Sampling Frequency နှင့် [readme 02](02_with_communication_frequency.md) ရဲ့ UART/Protocol 2 ဆက်စပ်မှုတို့ကို ချိတ်ဆက်ထားပါတယ်။
 
-Sampling Frequency, UART Baud Rate နှင့် Control Bandwidth တို့သည် မတူညီသော Parameter သုံးခု ဖြစ်သည်။
+> Package root — `readme/cpp_sample/stm32f4_system_interface_gpio/`
+> Package ထဲက `hardware/include/stm32f4_system_interface_gpio/rom_communication.h` နှင့် `readme/cpp_sample/rom_communication.h` သည် တူညီသော Protocol 2 definition ဖြစ်ပါတယ်။
+
+---
+
+## $\color{red}{\text{အဓိကကိန်းဂဏန်းများ (Quick Summary)}}$
+
+| အမျိုးအစား | တန်ဖိုး | Period / ဆက်စပ်ချိန် |
+| --- | --- | --- |
+| ROS 2 Controller Manager update rate | **10 Hz** | $T_s = 100\,\text{ms}$ |
+| STM32 firmware (package README အရ) | **100 Hz** | $T_s = 10\,\text{ms}$ |
+| `diffbot_base_controller` publish rate | **10 Hz** | $T_s = 100\,\text{ms}$ |
+| UART | **115200 baud, 8N1** | 1 byte = 86.806 µs |
+| Protocol 2 `PC_DATA` | **32 bytes** | Wire time **2.778 ms** |
+| Protocol 2 `MCU_DATA` | **72 bytes** | Wire time **6.250 ms** |
+| Serial per-call timeout | **1000 ms** | `timeout_ms = 1000` |
+| Handshake attempts | **10 attempts** | Worst case **10 s** (တစ်ကြိမ်လျှင် 1 s timeout) |
+| `cmd_vel_timeout` | **0.5 s** | 500 ms = ROS loop 10 Hz ရဲ့ 5 cycle |
+| STM32 PC-data timeout (doc) | **2 s** | 2000 ms = ROS loop 10 Hz ရဲ့ 20 cycle |
+| Log throttle interval | **5000 ms** | 5 s (log သာ) |
+| TUI render / spin poll | **10 Hz / 5 ms** | 100 ms / ~200 Hz |
+
+---
+
+## $\color{red}{\text{Package ထဲက Frequency များ}}$
+
+| Frequency / Rate | တန်ဖိုး | Period | ရင်းမြစ် | အဓိပ္ပာယ် |
+| --- | --- | --- | --- | --- |
+| `controller_manager` `update_rate` | **10 Hz** | 100 ms | `bringup/config/diffbot_controllers.yaml:3` | ros2_control ၏ `read()`၊ controller `update()`၊ `write()` လည်ပတ်သည့် အဓိက loop |
+| Hardware `loop_rate` parameter | **10 Hz** | 100 ms | `description/ros2_control/diffbot.ros2_control.xacro:11` | `cfg_.loop_rate` ထဲ parse လုပ်သည်။ သို့သော် C++ hardware code ထဲတွင် နောက်ထပ် အသုံးမပြုပါ |
+| `diffbot_base_controller` `publish_rate` | **10.0 Hz** | 100 ms | `bringup/config/diffbot_controllers.yaml:29` | Odometry/TF publish rate |
+| `joint_state_broadcaster` / `gpio_controller` update | **10 Hz** (inherited) | 100 ms | `bringup/config/diffbot_controllers.yaml:3` | သီးခြား rate မသတ်မှတ်ထား။ controller_manager update rate အတိုင်း run သည်။ `gpio_controller` က update တစ်ကြိမ်လျှင် status topic 20 ခု publish လုပ်သည် |
+| STM32 firmware streaming loop | **100 Hz** | 10 ms | `hardware/include/stm32f4_system_interface_gpio/README.md:31` | 25-token data (MCU→PC) နှင့် 15-token command (PC→MCU)။ Firmware source `main.c` package ထဲ မပါပါ |
+| TUI display ROS spin thread | **~200 Hz** (sleep 5 ms) | 5 ms | `hardware/display.cpp:392` | `rclcpp::spin_some()` ကို 5 ms တစ်ခါ poll လုပ်သည်။ Control loop မဟုတ်ပါ |
+| TUI display render loop | **~10 Hz** (sleep 100 ms) | 100 ms | `hardware/display.cpp:421,449` | ncurses screen refresh rate |
+| Documentation teleop example | **30 Hz** | 33.33 ms | `doc/userdoc.rst:85` | `ros2 topic pub --rate 30` ဥပမာသာ။ Controller configuration မဟုတ်ပါ |
+| UART baud rate (configured) | **115200** | 1 byte = 86.806 µs | `diffbot.ros2_control.xacro:15` | 8N1 ဖြင့် 11520 bytes/s |
+| Protocol 2 `PC_DATA` theoretical max rate | **360 packets/s** | 2.778 ms | Derived (32 B @ 115200 8N1) | One-way capacity |
+| Protocol 2 `MCU_DATA` theoretical max rate | **160 packets/s** | 6.25 ms | Derived (72 B @ 115200 8N1) | One-way capacity |
+| Sequential PC+MCU exchange max rate | **110.77 exchanges/s** | 9.028 ms | Derived (104 B @ 115200 8N1) | Read → write တစ်ဆက်တည်း ရေတွက်လျှင် |
+
+`hardware/include/stm32f4_system_interface_gpio/README.md:102` တွင် TIM9 ISR အကြောင်း ဖော်ပြထားသော်လည်း TIM9 frequency ကို package ထဲ မဖော်ပြထားပါ။ `diffbot.ros2_control.xacro.bk` ထဲတွင်လည်း `loop_rate=10`၊ `baud_rate=115200`၊ `timeout_ms=1000` တူညီစွာ ပါရှိပါတယ်။
+
+---
+
+## $\color{red}{\text{Package ထဲက Time / Duration များ}}$
+
+| Time / Timeout | တန်ဖိုး | ရင်းမြစ် | အသေးစိတ် |
+| --- | --- | --- | --- |
+| Control loop period $T_s$ | **100 ms** | `diffbot_controllers.yaml:3` | 10 Hz controller_manager loop |
+| Serial timeout `timeout_ms` | **1000 ms** (1 s) | `diffbot.ros2_control.xacro:16` → `diffbot_system.cpp:48,156` → `stm32_comms.hpp:46` | `ReadLine()` (handshake/ACK) နှင့် `ReadByte()` (frame byte တစ်ခုချင်း) အတွက် timeout |
+| Handshake attempts | **10 attempts** | `diffbot_system.cpp:275` | `ROM_HANDSHAKE\r\n` ကို 10 ကြိမ်အထိ ပို့သည်။ Attempt တစ်ခုလျှင် ACK မလာလျှင် 1000 ms စောင့်သည် |
+| Handshake worst-case duration | **≈10 s** | Derived (10 × 1000 ms) | Attempt 10 ခုလုံး timeout ဖြစ်လျှင် `on_activate()` က 10 s ခန့် block ဖြစ်နိုင်သည် (write time အပေါ် အနည်းငယ် ထပ်တိုးနိုင်) |
+| `cmd_vel_timeout` | **0.5 s** (500 ms) | `diffbot_controllers.yaml:38` | `/cmd_vel` မလာလျှင် 0.5 s နောက် command ကို zero လုပ်သည်။ 10 Hz loop မှာ cycle 5 ခု |
+| STM32 PC-data timeout | **2 s** | `hardware/include/.../README.md:43,50` | PC ဆီက data 2 s မရရှိလျှင် STM32 က streaming/RPM ကို auto-disable လုပ်သည် (firmware doc) |
+| Log throttle interval | **5000 ms** (5 s) | `diffbot_system.cpp:350,356,374,536` | `RCLCPP_WARN_THROTTLE` / `RCLCPP_ERROR_THROTTLE` အတွက် သာ။ Loop timing မဟုတ်ပါ |
+| TUI spin poll sleep | **5 ms** | `hardware/display.cpp:392` | ~200 Hz polling |
+| TUI render sleep | **100 ms** | `hardware/display.cpp:449` | ~10 Hz refresh |
+| Teleop example publish period | **33.33 ms** | `doc/userdoc.rst:85` | 30 Hz example command |
+| `on_deactivate()` ROM_STOP | **no wait / no timeout** | `diffbot_system.cpp:321` | `send_msgs("ROM_STOP\r\n")` သည် flush + write သာ လုပ်ပြီး response မစောင့်ပါ |
+| `on_configure()` serial open | **explicit timeout မသတ်မှတ်ထား** | `diffbot_system.cpp:156` | `Open()` နှင့် `SetBaudRate()` သာ ခေါ်သည်။ `timeout_ms` ကို နောက်ပိုင်း read/write အတွက် သိမ်းထားသည် |
+| `read_values()` per-byte timeout | **1000 ms / byte call** | `stm32_comms.hpp:117` | Timeout သည် byte တစ်ခုအတွက်သာ။ Partial byte များ အချိန်မှန် ရနေလျှင် စုစုပေါင်း frame ဖတ်ချိန် 1 s ကျော်နိုင်သည် |
+| UART 1 byte time (8N1) | **86.806 µs** | Derived: $10/115200$ | Start 1 + Data 8 + Stop 1 = 10 bits |
+| UART theoretical throughput | **11520 bytes/s** | Derived: $115200/10$ | 8N1 payload capacity |
+
+---
+
+## $\color{red}{\text{Protocol 2 Packet Size နှင့် UART Timing}}$
+
+### $\color{cyan}{\text{Data Structure အရွယ်အစား}}$
+
+`rom_communication.h` ထဲက `PROTOCOL_2` struct များကို C++ alignment နှင့် တွက်ချက်လျှင် —
+
+| Struct | Field ဖွဲ့စည်းပုံ | Bytes |
+| --- | --- | --- |
+| `PC_DATA` (PC→MCU, 15 tokens) | `int16_t` 14 ခု = 28 B + `int32_t checksum` = 4 B | **32 bytes** |
+| `MCU_DATA` (MCU→PC, 25 tokens) | `int16_t` 15 ခု = 30 B + `int32_t` 2 ခု = 8 B + `float` 7 ခု = 28 B + `int32_t checksum` = 4 B + alignment padding 2 B | **72 bytes** |
+
+- `PC_DATA` တွင် padding မရှိပါ။
+- `MCU_DATA` တွင် `bump1` (offset 36–37) နောက် `float temperature` (alignment 4) မတိုင်မီ 2 bytes padding ပါသဖြင့် 70 B မဟုတ်ဘဲ **72 B** ဖြစ်သည်။
+- `stm32_comms.hpp:215-216` အရ `kMcuFrameSize = sizeof(MCU_DATA) = 72 B`၊ `kMaxRxBufferSize = 72 × 4 = 288 B` (frame 4 ခု) ဖြစ်သည်။
+- `set_parameter()` က `sizeof(PC_DATA)` ဖြစ်သော raw binary 32 bytes ကို တိုက်ရိုက်ရေးပြီး `read_values()` က raw byte stream ထဲမှ 72-byte frame ကို checksum စစ်ပြီး ရှာသည်။ Protocol 2 data တွင် `\r\n` delimiter မပါပါ။ `\r\n` သည် handshake text (`ROM_HANDSHAKE\r\n`, `ROM_STOP\r\n`) အတွက်သာ ဖြစ်သည်။
+
+### $\color{cyan}{\text{Wire Time တွက်ချက်မှု (115200 baud, 8N1)}}$
+
+8N1 မှာ byte တစ်ခုလျှင် 10 bits ဖြစ်သဖြင့် —
+
+$$
+T_{\text{bytes}} = \frac{\text{bytes} \times 10}{115200}
+$$
+
+| Packet | Bytes | Bits (8N1) | Wire time | Max one-way rate | 100 Hz မှာ Line utilization |
+| --- | --- | --- | --- | --- | --- |
+| `PC_DATA` | 32 | 320 | **2.778 ms** | **360 Hz** | **27.78%** |
+| `MCU_DATA` | 72 | 720 | **6.250 ms** | **160 Hz** | **62.50%** |
+| နှစ်ခုပေါင်း (sequential) | 104 | 1040 | **9.028 ms** | **110.77 Hz** | **90.28%** |
+
+> UART သည် full-duplex (TX/RX သီးခြား) ဖြစ်သောကြောင့် direction တစ်ခုစီကို 115200 bps သီးခြားရသည်။ ထို့ကြောင့် 100 Hz တွင် MCU→PC line က 62.5%၊ PC→MCU line က 27.78% ဖြစ်သည်။ သို့သော် software က `read()` ပြီးမှ `write()` လုပ်သည့် sequential အနေနဲ့တွက်လျှင် 9.028 ms ဖြစ်ပြီး 10 Hz/100 Hz period နှင့် နှိုင်းယှဉ်ရမည်။
+
+### $\color{cyan}{\text{Period များနှင့် နှိုင်းယှဉ်ခြင်း}}$
+
+| Loop / Period | `PC_DATA` 2.778 ms | `MCU_DATA` 6.250 ms | Sequential 9.028 ms |
+| --- | --- | --- | --- |
+| ROS 10 Hz ($T_s = 100$ ms) | 2.78% of period | 6.25% | 9.03% |
+| STM32 doc 100 Hz ($T_s = 10$ ms) | 27.78% | 62.50% | 90.28% (slack 0.972 ms) |
+| Readme 01/02 example 200 Hz ($T_s = 5$ ms) | 55.56% (fits 1 packet) | **125% (6.250 ms > 5 ms)** | **180.56% (does not fit)** |
+
+- 115200 baud ဖြင့် 100 Hz 25-token/15-token streaming သည် direction တစ်ခုချင်းစီ အရ ဆံ့သော်လည်း sequential အနေနဲ့ slack **0.972 ms** သာ ကျန်သည်။
+- 200 Hz မှာ `MCU_DATA` (72 B) တစ်ခုတည်းက 6.25 ms ကြာသဖြင့် 5 ms period ထဲ မဆံ့ပါ။ 200 Hz လိုချင်လျှင် MCU→PC direction အတွက် အနည်းဆုံး $72 \times 10 \times 200 = 144000$ bps လိုအပ်သည်။
+- `stm32_comms.hpp:16-34` က 230400 baud ကို support လုပ်ထားသည်။ 230400 မှာ `PC_DATA` 1.389 ms၊ `MCU_DATA` 3.125 ms၊ sequential 4.514 ms ဖြစ်သည်။
+- Note — fallback code က `BAUD_115200` ပြန်ပေးသော်လည်း error message တွင် "Default to 57600" ဟု ရေးထားသည့် မကိုက်ညီမှုရှိသည်။
+
+---
+
+## $\color{red}{\text{ROS 2 Control Loop နှင့် Serial Timing ဖွဲ့စည်းပုံ}}$
 
 ```mermaid
 flowchart LR
-    subgraph LOOP["Control Loop"]
-        FS["Sampling Frequency fs<br/>200 Hz · Ts = 5 ms"]:::freq
-        BW["Control Bandwidth fBW<br/>10 Hz"]:::band
-    end
-    subgraph LINK["UART 8N1 Link"]
-        BR["Baud Rate 115200<br/>≈ 11520 Bytes/s"]:::uart
-        PK["20-byte Packet<br/>Tpacket = 1.736 ms"]:::packet
+    subgraph ROS["ROS 2 / PC — 10 Hz (Ts = 100 ms)"]
+        CM["controller_manager\nupdate_rate = 10 Hz"]:::ctrl
+        HW["ROMDynamicsStm32Hardware\nread() → write()"]:::hw
+        DDC["diffbot_base_controller\npublish_rate = 10 Hz\ncmd_vel_timeout = 0.5 s"]:::ctrl
+        GC["gpio_controller\n10 Hz · 20 status topics"]:::ctrl
+        TUI["display TUI\nrender 10 Hz\nspin poll 5 ms"]:::ui
     end
 
-    FS -.->|"fs ≥ 10–20 × fBW"| BW
-    BR --> PK
-    PK -.->|"1.736 ms < Ts (5 ms)"| FS
+    subgraph LINK["UART 115200 8N1 — Protocol 2"]
+        PC["PC_DATA 32 B\n2.778 ms"]:::pc
+        MCU["MCU_DATA 72 B\n6.250 ms"]:::mcu
+    end
 
-    classDef freq fill:#C2C3FF,stroke:#2B2579,color:#2B2579,stroke-width:2px
-    classDef band fill:#DDF3D5,stroke:#2E7D32,color:#242220,stroke-width:2px
-    classDef uart fill:#FFD9C7,stroke:#FC532B,color:#242220,stroke-width:2px
-    classDef packet fill:#D6ECF7,stroke:#1565C0,color:#242220,stroke-width:2px
-    style LOOP fill:#F6F8FC,stroke:#94A3B8,stroke-width:1px
-    style LINK fill:#FFF7ED,stroke:#FDBA74,stroke-width:1px
+    subgraph STM["STM32F4 — docs 100 Hz (Ts = 10 ms)"]
+        FW["Firmware streaming / TIM9\ndata 25 tokens / cmd 15 tokens\ntimeout 2 s"]:::fw
+    end
+
+    CM --> HW
+    DDC --> HW
+    GC --> HW
+    HW --> PC --> FW
+    FW --> MCU --> HW
+    DDC -. "cmd_vel timeout 500 ms" .-> DDC
+    TUI -. "subscribe topics ~10 Hz" .-> DDC
+    TUI -. "subscribe 20 status topics" .-> GC
+
+    classDef ctrl fill:#C2C3FF,stroke:#2B2579,color:#2B2579,stroke-width:2px
+    classDef hw fill:#E8E9F4,stroke:#3B3A8C,color:#242220,stroke-width:2px
+    classDef pc fill:#FFD9C7,stroke:#FC532B,color:#242220,stroke-width:2px
+    classDef mcu fill:#D6ECF7,stroke:#1565C0,color:#242220,stroke-width:2px
+    classDef fw fill:#DDF3D5,stroke:#2E7D32,color:#242220,stroke-width:2px
+    classDef ui fill:#FEFEFE,stroke:#94A3B8,color:#242220,stroke-width:2px
 ```
 
-| Parameter | Example | အဓိပ္ပာယ် |
+- ROS ဘက်က `read()` → controllers `update()` → `write()` ကို 100 ms တစ်ချိန်စီ run လုပ်သည်။
+- `write()` က wheel command (rad/s) ကို RPM သို့ပြောင်း (`× 9.54929658551`, $60/2\pi$) ပြီး `PC_DATA` 32 B ပို့သည်။
+- `read()` က `MCU_DATA` 72 B ကို ဖတ်ပြီး wheel position/velocity နှင့် GPIO/sensor state များကို update လုပ်သည်။
+- `gpio_controller` က 10 Hz update တစ်ကြိမ်စီတွင် status topic 20 ခု (Float32) publish လုပ်ပြီး command subscription များမှ command ကို command interface သို့ ရေးသည်။
+- STM32 firmware ၏ 100 Hz streaming နှင့် 2 s timeout တို့သည် package ထဲက README documentation မှသာဖြစ်ပြီး firmware source `main.c` package ထဲ မပါရှိပါ။
+
+---
+
+## $\color{red}{\text{Readme 01 — Control Bandwidth / Sampling Frequency နှင့် ဆက်စပ်ခြင်း}}$
+
+Readme 01 ရဲ့ guideline များမှာ —
+
+- First-order plant $G(s)=\dfrac{K}{\tau s+1}$ အတွက် $f_{BW} \approx \dfrac{1}{2\pi\tau}$
+- Sampling guideline $T_s \leq \tau/10$ (သို့) $f_s \geq 10 \sim 20 \times f_{BW}$
+- Readme 02 Q1 အရ 100 Hz ($T_s=10$ ms) သည် လက်တွေ့ bandwidth ခန့်မှန်း **5–10 Hz** ကို ထိန်းနိုင်သည်
+- Readme 02 Q4 အရ Mobile Robot ရဲ့ သာမန် wheel velocity bandwidth သည် 1–10 Hz ခန့်ဖြစ်ပြီး 200 Hz ($T_s=5$ ms) က 10–20 Hz အတွက် သင့်တော်သည်
+
+### $\color{cyan}{\text{Package ရဲ့ Loop များနှင့် Guideline နှိုင်းယှဉ်ခြင်း}}$
+
+| Loop | $f_s$ | $T_s$ | $10 \sim 20 \times f_{BW}$ အရ ရနိုင်သော $f_{BW}$ | Readme 01/02 နှင့် ဆက်စပ်ချက် |
+| --- | --- | --- | --- | --- |
+| ROS `controller_manager` (read/update/write) | **10 Hz** | **100 ms** | **0.5–1 Hz** | 100 Hz loop ထက် 10 ဆ နှေးသည်။ ROS ဘက်က inner velocity loop ကို 10 Hz နဲ့ close လုပ်လျှင် bandwidth အလွန်နည်းပြီး phase lag/deadline ပြဿနာ ဖြစ်နိုင်သည် |
+| STM32 firmware (doc) | **100 Hz** | **10 ms** | **5–10 Hz** | Readme 01 Q1 ရဲ့ 100 Hz main loop နမူနာနှင့် ကိုက်ညီသည်။ Mobile robot wheel velocity အတွက် အခြေခံလုံလောက်နိုင်သော်လည်း 10 Hz bandwidth အတွက် margin နည်းသည် |
+| Readme 01/02 reference example | **200 Hz** | **5 ms** | **10–20 Hz** | Package မှာ configure မထားပါ။ Protocol 2 `MCU_DATA` 72 B က 6.25 ms ကြာသဖြင့် 115200 baud နဲ့ 200 Hz မရနိုင်ပါ |
+| Teleop example (`--rate 30`) | 30 Hz | 33.33 ms | — | Setpoint publish rate သာ။ Control loop rate မဟုတ်ပါ |
+
+### $\color{cyan}{\text{တိကျသော Motor }\tau\text{ မရှိခြင်း}}$
+
+Package ထဲတွင် motor time constant $\tau$ သို့မဟုတ် motor plant bandwidth ကို မဖော်ပြထားပါ။ ထို့ကြောင့် $f_{BW}=1/(2\pi\tau)$ ကို package data ကနေ တိုက်ရိုက်တွက်မရနိုင်ပါ။ Readme 01 ရဲ့ ဥပမာ $\tau = 0.05\,\text{s}$ ကိုသာ နှိုင်းယှဉ်ပြရလျှင် —
+
+- Open-loop bandwidth $f_{BW} \approx 1/(2\pi \times 0.05) \approx 3.2\,\text{Hz}$
+- Guideline $T_s \leq \tau/10 = 5\,\text{ms}$ ($f_s \geq 200\,\text{Hz}$)
+- Package ရဲ့ ROS 10 Hz ($T_s=100$ ms) သည် ထို guideline ထက် **20 ဆ နှေး**သည်
+- Package README ရဲ့ STM32 100 Hz ($T_s=10$ ms) သည် guideline ထက် **2 ဆ နှေး**သည်
+
+### $\color{cyan}{\text{PID Parameter နှင့် Frequency}}$
+
+`diffbot.ros2_control.xacro:18-21` တွင် `pid_p=20`, `pid_d=12`, `pid_i=0`, `pid_o=50` ပါရှိသည်။ သို့သော် `diffbot_system.cpp:43-49` က hardware parameter 7 ခု (`left_wheel_name`, `right_wheel_name`, `loop_rate`, `device`, `baud_rate`, `timeout_ms`, `enc_counts_per_rev`) ကိုသာ ဖတ်ပြီး `pid_*` များကို မဖတ်ပါ၊ အသုံးမပြုပါ။ ထို့ကြောင့် PID loop ရဲ့ update frequency သည် package ထဲတွင် မရှိပါ။ Firmware ဘက်က PID ကို run လုပ်မည်ဆိုလျှင် ထို frequency ကို `main.c` firmware မှသာ အတည်ပြုနိုင်မည်။
+
+---
+
+## $\color{red}{\text{Readme 02 — UART / Protocol 2 နှင့် ဆက်စပ်ခြင်း}}$
+
+Readme 02 က Protocol 2 အတွက် —
+
+- `PC_DATA` = **32 bytes** → 115200 8N1 ဖြင့် **2.778 ms**
+- `MCU_DATA` = **72 bytes** → **6.25 ms**
+- 20-byte packet (1.736 ms) သည် Q1 ရဲ့ ရိုးရှင်းသော ဥပမာသာဖြစ်ပြီး Package ရဲ့ အမှန်တကယ် Protocol 2 packet မဟုတ်ပါ
+- Q3 အရ 115200 baud နဲ့ 200 Hz တွင် `PC_DATA` တစ်ခုဆံ့သော်လည်း 2 packet မဆံ့ပါ
+
+ဒီ package က ရှေ့ဆောင်းပါးရဲ့ တွက်ချက်မှုများကို အတည်ပြုပေးသည့်အပြင် အပိုအချက်များ ထည့်ပေးသည် —
+
+| အချက် | Readme 02 | ဒီ Package တွင် အမှန်တကယ် |
 | --- | --- | --- |
-| Sampling Frequency | 200 Hz | Controller တစ်စက္ကန့်လျှင် Control Calculation လုပ်သည့်အကြိမ်ရေ |
-| UART Baud Rate | 115200 | Communication Channel ၏ Symbol Rate |
-| Control Bandwidth | 10 Hz | Control System ၏ Dynamic Response စွမ်းရည် |
+| `PC_DATA` | 32 B → 2.778 ms | **32 B** (C++ `sizeof(PC_DATA)`) → **2.778 ms** |
+| `MCU_DATA` | 72 B → 6.25 ms | **72 B** (C++ `sizeof(MCU_DATA)`) → **6.25 ms** |
+| Data framing | `PC_DATA`/`MCU_DATA` raw struct | `set_parameter()` က raw 32 B ရေး၊ `read_values()` က 72 B checksum frame ရှာ |
+| Control loop | ဥပမာ 200 Hz (5 ms) | ROS **10 Hz (100 ms)**၊ STM32 doc **100 Hz (10 ms)** |
+| Baud | 115200 8N1 | 115200 8N1 (`diffbot.ros2_control.xacro:15`) |
+| Max `PC_DATA` rate | ~360 packets/s (Q3) | ~360 packets/s (Derived) |
+| MCU→PC capacity | 6.25 ms/packet | 72 B → 6.25 ms/packet, max **160 Hz** |
+| 200 Hz တွင် `MCU_DATA` | မဆံ့ဟု Q2 မှတ်ချက် | 6.25 ms > 5 ms — **မဆံ့ပါ** |
 
-### $\color{cyan}{\text{UART 8N1 တွက်ချက်မှု}}$
+### $\color{cyan}{\text{UART Utilization အမှန်တကယ်}}$
 
-- UART 115200 baud ≈ 115200 bits/s (1 Symbol = 1 Bit)
-- 8N1 တွင် Start 1 bit + Data 8 bits + Stop 1 bit = 10 bits/byte
-- Theoretical Maximum Data Rate = $115200 / 10 = 11520\,\text{Bytes/s}$
-- 20-byte packet အတွက် —
+- **ROS 10 Hz + PC_DATA** — Packet 1 ခု / 100 ms → 32 B × 10 = 320 B/s → 3200 bps / 115200 = **2.78%**
+- **ROS 10 Hz + MCU_DATA** — Packet 1 ခု / 100 ms → 72 B × 10 = 720 B/s → 7200 bps / 115200 = **6.25%**
+- **STM32 doc 100 Hz streaming** — MCU_DATA 72 B × 100 = 7200 B/s → **62.5%** of 115200 8N1 payload (11520 B/s)
+- **STM32 doc 100 Hz တွင် PC ကလည်း 100 Hz ပို့လျှင်** — PC_DATA 32 B × 100 = 3200 B/s → **27.78%**; sequential အနေနဲ့ **90.28%**, slack **0.972 ms**
 
-$$
-T_{packet} = \frac{20 \times 10}{115200} = 1.736\,\text{ms}
-$$
+---
 
-200 Hz Loop ၏ $T_s = 5\,\text{ms}$ ထက် 1.736 ms နည်းသဖြင့် Theoretical အရ Command Update လုပ်နိုင်သည်။ လက်တွေ့တွင် Protocol Overhead, Processing Time, Communication Latency, Packet Parsing Time, Buffer Management နှင့် Timing Jitter တို့ကို ထပ်မံစစ်ဆေးရမည်။
+## $\color{red}{\text{ကွာဟမှုများနှင့် သတိထားရမည့်အချက်များ}}$
 
-## $\color{red}{\text{အဓိက သတိပြုရန် အချက်များ}}$
+1. **ROS 10 Hz နှင့် STM32 doc 100 Hz ကွာဟချက်**
+   - `controller_manager` က 10 Hz (100 ms) ဖြင့် `read()`/`write()` ကို ခေါ်သည်။
+   - သို့သော် STM32 documentation က 100 Hz (10 ms) streaming ဟု ဆိုထားသည်။ ထို 100 Hz အတိုင်း MCU က frame ပို့နေလျှင် 100 ms ROS cycle တစ်ခုအတွင်း frame 10 ခု ထွက်လာမည်။
+   - C++ `read()` က frame တစ်ခုကိုသာ ပြန်ပေးသဖြင့် ကျန် frame များကို kernel serial buffer / `rx_buffer_` (အများဆုံး 288 B = frame 4 ခု) ထဲ စုပုံနိုင်ပြီး stale data၊ latency သို့မဟုတ် frame drop/resync ဖြစ်နိုင်သည်။
+   - ထို့ကြောင့် ROS `update_rate` နှင့် firmware streaming rate ကို ကိုက်ညီအောင် စစ်ဆေးခြင်း၊ သို့မဟုတ် latest frame ကိုသာ flush/consume လုပ်ခြင်း လိုအပ်နိုင်သည်။ ၎င်းသည် Readme 01/02 ရဲ့ timing jitter၊ deadline နှင့် stale data သတိပေးချက်များနှင့် တိုက်ရိုက်ဆက်စပ်သည်။
 
-- Loop တစ်ခုနှင့်တစ်ခု Synchronization
-- Data Latency နှင့် Communication Delay
-- Sampling Time နှင့် Sensor Update Rate
-- Stability နှင့် Bandwidth Separation
-- Timing Jitter နှင့် Deadline — 200 Hz (5 ms) Loop တွင် Computation Time 7 ms ကြာနေလျှင် Deadline ကျော်လွန်မှု ဖြစ်ပေါ်နိုင်သည်
-- Command အမျိုးအစား — Target Wheel Velocity ပို့သလား၊ PWM Value ပို့သလား ဆုံးဖြတ်ရန်
+2. **`loop_rate` parameter ကို C++ က အသုံးမပြုခြင်း**
+   - `loop_rate=10` ကို xacro မှ `cfg_.loop_rate` ထဲ parse လုပ်သော်လည်း `diffbot_system.cpp` ထဲတွင် နောက်ထပ် မည်သည့်နေရာမှ မသုံးပါ။
+   - အမှန်တကယ် loop rate ကို `diffbot_controllers.yaml` ရဲ့ `controller_manager.update_rate: 10` က သတ်မှတ်သည်။ `loop_rate` ကိုသာ ပြောင်းလျှင် ROS loop rate မပြောင်းပါ။
 
-## $\color{red}{\text{နောက်ထပ် ဆွေးနွေးရန်}}$
+3. **1000 ms timeout သည် Loop Period ထက် 10 ဆ ကြီးခြင်း**
+   - ROS loop period က 100 ms ဖြစ်သော်လည်း serial `ReadByte()` timeout က 1000 ms ဖြစ်သည်။
+   - Sensor/MCU မဖြေလျှင် `read()` တစ်ကြိမ်က 1 s အထိ block ဖြစ်နိုင်ပြီး ROS loop cycle 10 ခု လွတ်သွားနိုင်သည်။
+   - `read_values()` သည် byte တစ်ခုချင်းစီအတွက် timeout ကို ပြန်စတွက်သဖြင့် partial bytes များ ရနေလျှင် စုစုပေါင်း 1 s ကျော်နိုင်သေးသည်။
+   - Handshake တွင် attempt 10 ခု × 1000 ms = 10 s အထိ `on_activate()` block ဖြစ်နိုင်သည်။
 
-- Real-time Control System Design
-- Deadline and Timing Jitter
-- Communication Latency
-- Multi-rate Loop Synchronization
-- Control Loop Stability
+4. **`cmd_vel_timeout` နှင့် STM32 timeout**
+   - ROS `cmd_vel_timeout = 0.5 s` (500 ms) သည် 10 Hz loop cycle 5 ခုနှင့် ညီသည်။ Teleop example 30 Hz မှာ message 15 ခုခန့် ဖြစ်သည်။
+   - STM32 ၏ 2 s timeout သည် ROS 10 Hz cycle 20 ခုနှင့် STM32 100 Hz period 200 ခုနှင့် ညီသည်။
+
+5. **Firmware source မပါခြင်း**
+   - 100 Hz streaming loop၊ TIM9 ISR နှင့် 2 s PC-data timeout တို့ကို `README.md` documentation မှသာ တွေ့ရသည်။ `main.c` firmware source package ထဲ မပါသဖြင့် timer frequency နှင့် timeout counter တို့ကို source code အဆင့် အတည်ပြုမရနိုင်ပါ။
+
+6. **UART capacity သတိပြုရန်**
+   - 115200 baud သည် 100 Hz Protocol 2 (25/15 tokens) အတွက် direction တစ်ခုချင်း ဆံ့သော်လည်း sequential slack 0.972 ms သာရှိသည်။
+   - 200 Hz လိုချင်လျှင် 115200 မလုံလောက်ပါ။ Package က support လုပ်သော 230400 baud သို့မဟုတ် ထိုထက်မြင့်သော baud လိုအပ်မည်။
+
+7. **TUI နှင့် 30 Hz example သည် Control Loop မဟုတ်ခြင်း**
+   - `display.cpp` ရဲ့ 100 ms render နှင့် 5 ms spin poll သည် monitor UI အတွက်သာ ဖြစ်သည်။
+   - `doc/userdoc.rst` ရဲ့ 30 Hz publish သည် testing example သာဖြစ်ပြီး controller_manager 10 Hz loop ကို မပြောင်းလဲစေပါ။
+
+---
+
+## $\color{red}{\text{သက်ဆိုင်ရာ File နှင့် တန်ဖိုးများ}}$
+
+| File | ထဲတွင်ပါသော Frequency / Time |
+| --- | --- |
+| `bringup/config/diffbot_controllers.yaml` | `update_rate: 10` Hz, `publish_rate: 10.0` Hz, `cmd_vel_timeout: 0.5` s |
+| `description/ros2_control/diffbot.ros2_control.xacro` | `loop_rate=10`, `baud_rate=115200`, `timeout_ms=1000`, `enc_counts_per_rev=4096`, `pid_p/d/i/o` |
+| `description/ros2_control/diffbot.ros2_control.xacro.bk` | backup တွင် `loop_rate=10`, `baud_rate=115200`, `timeout_ms=1000` တူညီသည် |
+| `hardware/diffbot_system.cpp` | `loop_rate`/`baud_rate`/`timeout_ms` parse, max handshake 10, `RCLCPP_*_THROTTLE(..., 5000, ...)`, `read()`/`write()` |
+| `hardware/include/stm32f4_system_interface_gpio/stm32_comms.hpp` | baud list (1200–230400), `timeout_ms_` for `ReadLine`/`ReadByte`, `kMcuFrameSize=72`, `kMaxRxBufferSize=288` |
+| `hardware/include/stm32f4_system_interface_gpio/rom_communication.h` | `PROTOCOL_2`; `PC_DATA` 32 B, `MCU_DATA` 72 B |
+| `hardware/include/stm32f4_system_interface_gpio/README.md` | doc: handshake max 10 attempts, normal loop 100 Hz, STM32 timeout 2 s, TIM9 ISR |
+| `hardware/display.cpp` | ROS spin sleep 5 ms (~200 Hz), render sleep 100 ms (~10 Hz) |
+| `controllers/gpio_controller.cpp` | separate rate မရှိ — controller_manager 10 Hz update တွင် status 20 ခု publish |
+| `bringup/launch/popo.launch.py`, `gpio_popo.launch.py` | timer/rate မသတ်မှတ်ထား — spawner ordering (`OnProcessExit`) သာ |
+| `doc/userdoc.rst` | example `ros2 topic pub --rate 30` (33.33 ms) |
+
+---
+
+## $\color{red}{\text{နိဂုံး}}$
+
+- **ROS 2/ros2_control control loop** — 10 Hz ($T_s=100$ ms); `loop_rate=10` xacro ထဲတွင်ရှိသော်လည်း C++ က အသုံးမပြုဘဲ `controller_manager.update_rate` က ထိန်းချုပ်သည်။
+- **STM32 firmware (doc)** — 100 Hz ($T_s=10$ ms), 25-token data / 15-token command; 2 s PC-data timeout; firmware source မပါ။
+- **UART/Protocol 2** — 115200 8N1; `PC_DATA` 32 B = 2.778 ms; `MCU_DATA` 72 B = 6.250 ms; 100 Hz တွင် direction အလိုက် 27.78% / 62.5%, sequential 90.28%; 200 Hz မှာ MCU_DATA မဆံ့ပါ။
+- **Timeouts** — serial 1000 ms, handshake 10 attempts (worst 10 s), `cmd_vel_timeout` 500 ms, STM32 doc timeout 2000 ms, log throttle 5000 ms။
+- **Readme 01/02 ချိတ်ဆက်မှု** — Package ရဲ့ ROS 10 Hz loop သည် guideline 10–20× အရ control bandwidth 0.5–1 Hz သာ ပေးနိုင်ပြီး STM32 doc 100 Hz က 5–10 Hz ပေးနိုင်သည်။ Motor $\tau$ မရှိသဖြင့် plant bandwidth တိုက်ရိုက်တွက်မရပါ။ Protocol 2 packet timing သည် Readme 02 တွက်ချက်မှုများနှင့် ကိုက်ညီပြီး 200 Hz reference example အတွက် 115200 baud မလုံလောက်ကြောင်း အတည်ပြုသည်။
 
 References:
 
-- [raw.md](../raw.md) — Control Loop Design အခြေခံ မှတ်စုများ
+- [Control Loop Design — အခြေခံ အကျဉ်းချုပ်](01_bw_frequency_to_sampling_frequency.md)
+- [Communication Frequency နှင့် UART/Protocol 2](02_with_communication_frequency.md)
+- [Package README](../cpp_sample/stm32f4_system_interface_gpio/README.md)
+- [Handshake & Graceful Disconnect README](../cpp_sample/stm32f4_system_interface_gpio/hardware/include/stm32f4_system_interface_gpio/README.md)
+- [Protocol 2 definition](../cpp_sample/stm32f4_system_interface_gpio/hardware/include/stm32f4_system_interface_gpio/rom_communication.h)

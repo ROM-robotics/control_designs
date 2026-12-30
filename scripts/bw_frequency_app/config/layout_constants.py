@@ -1,0 +1,15 @@
+"""Design dimensions and spacing constants for the responsive layout."""
+
+from __future__ import annotations
+
+BASE_WINDOW_WIDTH = 1180
+BASE_WINDOW_HEIGHT = 760
+DIALOG_WIDTH = 980
+DIALOG_HEIGHT = 680
+
+PIPELINE_TAB_WIDTH = 256
+PIPELINE_TAB_HEIGHT = 60
+PIPELINE_TAB_GAP = 12
+
+MAX_BACKGROUND_RENDER_WIDTH = 1920
+MAX_BACKGROUND_RENDER_HEIGHT = 1200

@@ -152,7 +152,10 @@ activemq-data/
 # Environments
 .env
 .envrc
-.venv
+.venv/*
+!/.venv/.gitkeep
+scripts/.venv/*
+!scripts/.venv/.gitkeep
 env/
 venv/
 ENV/

@@ -1,0 +1,16 @@
+# Exact pip dependency versions for scripts/01_bw_frequency_to_sampling_frequency.py
+# Runtime target: Python 3.14.4 on Ubuntu, tkinter/Tk 8.6 from system python3-tk
+# System (apt) packages required: python3, python3-venv, python3-tk
+# Pillow wheel must provide RAQM support for Myanmar text shaping.
+# Install: python3 -m pip install -r requirements.txt
+contourpy==1.4.0
+cycler==0.12.1
+fonttools==4.69.1
+kiwisolver==1.5.1
+matplotlib==3.10.7
+numpy==2.6.0
+packaging==26.4
+pillow==12.1.1
+pyparsing==3.3.4
+python-dateutil==4.0.0
+tzdata==2026.6
