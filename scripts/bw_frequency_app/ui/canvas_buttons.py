@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Callable, Optional
+from typing import Callable, Optional, Tuple
 
 import tkinter as tk
 from PIL import ImageTk
@@ -57,6 +57,7 @@ def create_canvas_button(
     text_color_hex: str,
     command_callback: Callable[[], None],
     radius: int = 10,
+    item_tags: Tuple[str, ...] = (),
 ) -> int:
     normal_photo = compose_button_photo(
         width,
@@ -85,6 +86,7 @@ def create_canvas_button(
         y_position,
         image=normal_photo,
         anchor="nw",
+        tags=item_tags,
     )
 
     def handle_button_enter(_event: tk.Event) -> None:

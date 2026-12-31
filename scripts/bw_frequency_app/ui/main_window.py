@@ -6,6 +6,7 @@ from typing import Dict, Optional, Tuple
 
 import tkinter as tk
 
+from bw_frequency_app.config.app_content import get_tab_input_spec
 from bw_frequency_app.config.color_profile_5 import COLOR_PROFILE_5
 from bw_frequency_app.layout.responsive_layout import compute_main_layout
 from bw_frequency_app.ui.background_provider import BackgroundPhotoProvider
@@ -15,7 +16,7 @@ from bw_frequency_app.ui.header_footer import (
     draw_main_header_on_canvas,
 )
 from bw_frequency_app.ui.input_card import build_input_card_content
-from bw_frequency_app.ui.result_updates import handle_tau_input_change
+from bw_frequency_app.ui.result_updates import handle_active_tab_input_change
 from bw_frequency_app.ui.results_card import build_results_card_content
 from bw_frequency_app.ui.tab_bar import draw_pipeline_tab_bar_on_canvas
 from bw_frequency_app.ui.window_controls import (
@@ -34,13 +35,14 @@ def is_usable_canvas_size(width: int, height: int) -> bool:
 
 def initialize_main_state(root_window: tk.Tk) -> None:
     root_window.tau_variable = tk.StringVar()
+    root_window.sample_frequency_variable = tk.StringVar()
     root_window.pipeline_active_tab_index = 0
     root_window.input_state = {}
     root_window.result_rows = []
 
 
-def get_previous_tau_entry(canvas_widget: tk.Canvas) -> Optional[tk.Entry]:
-    entry_widget = getattr(canvas_widget, "tau_entry_widget", None)
+def get_previous_input_entry(canvas_widget: tk.Canvas) -> Optional[tk.Entry]:
+    entry_widget = getattr(canvas_widget, "input_entry_widget", None)
     if entry_widget is None:
         return None
     try:
@@ -60,18 +62,18 @@ def read_entry_cursor_index(entry_widget: Optional[tk.Entry]) -> int:
         return 0
 
 
-def destroy_previous_tau_entry(canvas_widget: tk.Canvas) -> None:
-    previous_entry = get_previous_tau_entry(canvas_widget)
+def destroy_previous_input_entry(canvas_widget: tk.Canvas) -> None:
+    previous_entry = get_previous_input_entry(canvas_widget)
     if previous_entry is None:
         return
     try:
         previous_entry.destroy()
     except tk.TclError:
         pass
-    canvas_widget.tau_entry_widget = None
+    canvas_widget.input_entry_widget = None
 
 
-def restore_tau_entry_focus(
+def restore_input_entry_focus(
     entry_widget: tk.Entry,
     cursor_index: int,
 ) -> None:
@@ -85,6 +87,71 @@ def restore_tau_entry_focus(
         pass
 
 
+def get_active_tab_variable(
+    root_window: tk.Tk,
+    active_tab_index: int,
+) -> tk.StringVar:
+    input_spec = get_tab_input_spec(active_tab_index)
+    if input_spec["mode"] == "tau":
+        return root_window.tau_variable
+    return root_window.sample_frequency_variable
+
+
+def build_active_tab_content(
+    root_window: tk.Tk,
+    main_canvas: tk.Canvas,
+    layout: Dict[str, object],
+    active_tab_index: int,
+    restore_focus: bool,
+    cursor_index: int,
+) -> None:
+    main_canvas.delete("tab_content")
+    destroy_previous_input_entry(main_canvas)
+
+    def handle_input_changed() -> None:
+        handle_active_tab_input_change(
+            main_canvas,
+            root_window.tau_variable,
+            root_window.sample_frequency_variable,
+            root_window.input_state,
+            root_window.result_rows,
+            int(getattr(main_canvas, "pipeline_active_tab_index", 0)),
+        )
+
+    def handle_open_checklist_action() -> None:
+        create_checklist_dialog(root_window)
+
+    result_rows = build_results_card_content(
+        main_canvas,
+        layout,
+        active_tab_index,
+    )
+    input_state = build_input_card_content(
+        main_canvas,
+        layout,
+        root_window.tau_variable,
+        root_window.sample_frequency_variable,
+        active_tab_index,
+        handle_input_changed,
+        handle_open_checklist_action,
+    )
+    main_canvas.input_entry_widget = input_state.get("entry")
+    root_window.input_state = input_state
+    root_window.result_rows = result_rows
+
+    handle_active_tab_input_change(
+        main_canvas,
+        root_window.tau_variable,
+        root_window.sample_frequency_variable,
+        input_state,
+        result_rows,
+        active_tab_index,
+    )
+    entry_widget = input_state.get("entry")
+    if restore_focus and entry_widget is not None:
+        restore_input_entry_focus(entry_widget, cursor_index)
+
+
 def draw_main_window_content(
     root_window: tk.Tk,
     main_canvas: tk.Canvas,
@@ -93,8 +160,8 @@ def draw_main_window_content(
     cursor_index: int,
 ) -> None:
     main_canvas.current_layout = layout
+    destroy_previous_input_entry(main_canvas)
     main_canvas.delete("all")
-    destroy_previous_tau_entry(main_canvas)
 
     background_photo = MAIN_BACKGROUND_PROVIDER.get_photo(
         int(layout["width"]),
@@ -105,7 +172,6 @@ def draw_main_window_content(
             layout["input_card_bounds"],
             layout["results_card_bounds"],
         ],
-        row_bounds_list=layout["result_row_bounds"],
     )
     main_canvas.profile_five_background_photo = background_photo
     main_canvas.create_image(0, 0, image=background_photo, anchor="nw")
@@ -117,41 +183,27 @@ def draw_main_window_content(
     draw_pipeline_tab_bar_on_canvas(main_canvas, layout, active_tab_index)
     draw_footer_on_canvas(main_canvas, layout)
 
-    result_rows = build_results_card_content(main_canvas, layout)
-    input_state: Dict[str, object] = {}
-
-    def handle_calculate_action() -> None:
-        handle_tau_input_change(
-            main_canvas,
-            root_window.tau_variable,
-            root_window.input_state,
-            root_window.result_rows,
-        )
-
-    def handle_open_checklist_action() -> None:
-        create_checklist_dialog(root_window)
-
-    input_state.update(
-        build_input_card_content(
+    def handle_pipeline_tab_changed(selected_tab_index: int) -> None:
+        active_variable = get_active_tab_variable(root_window, selected_tab_index)
+        cursor_end_index = len(active_variable.get())
+        build_active_tab_content(
+            root_window,
             main_canvas,
             layout,
-            root_window.tau_variable,
-            handle_calculate_action,
-            handle_open_checklist_action,
+            selected_tab_index,
+            restore_focus=True,
+            cursor_index=cursor_end_index,
         )
-    )
-    main_canvas.tau_entry_widget = input_state["tau_entry"]
-    root_window.input_state = input_state
-    root_window.result_rows = result_rows
 
-    handle_tau_input_change(
+    main_canvas.on_pipeline_tab_changed = handle_pipeline_tab_changed
+    build_active_tab_content(
+        root_window,
         main_canvas,
-        root_window.tau_variable,
-        root_window.input_state,
-        root_window.result_rows,
+        layout,
+        active_tab_index,
+        restore_focus=restore_focus,
+        cursor_index=cursor_index,
     )
-    if restore_focus:
-        restore_tau_entry_focus(input_state["tau_entry"], cursor_index)
 
 
 def rebuild_main_window_content(
@@ -165,7 +217,7 @@ def rebuild_main_window_content(
     if not is_usable_canvas_size(canvas_width, canvas_height):
         return
     resize_state["last_size"] = (canvas_width, canvas_height)
-    previous_entry = get_previous_tau_entry(main_canvas)
+    previous_entry = get_previous_input_entry(main_canvas)
     entry_had_focus = (
         previous_entry is not None
         and root_window.focus_get() is previous_entry
@@ -299,15 +351,15 @@ def build_and_run_main_window() -> None:
         restore_focus=True,
     )
 
-    def focus_initial_tau_entry() -> None:
-        entry_widget = get_previous_tau_entry(main_canvas)
+    def focus_initial_input_entry() -> None:
+        entry_widget = get_previous_input_entry(main_canvas)
         if entry_widget is None:
             return
         try:
             entry_widget.focus_force()
-            entry_widget.icursor(len(root_window.tau_variable.get()))
+            entry_widget.icursor(len(entry_widget.get()))
         except tk.TclError:
             pass
 
-    root_window.after(120, focus_initial_tau_entry)
+    root_window.after(120, focus_initial_input_entry)
     root_window.mainloop()

@@ -27,7 +27,7 @@ def draw_main_header_on_canvas(
     )
     place_mixed_text_on_canvas(
         canvas_widget,
-        "Motor Time Constant τ မှ Open-loop Bandwidth နှင့် Sampling Frequency အကြံပြုချက်",
+        "Motor τ နှင့် Sample Frequency f_s မှ Frequency / Baud Rate အကြံပြုချက်",
         header_x,
         int(layout["header_subtitle_y"]),
         scale_font_px(14, font_scale),
@@ -42,7 +42,7 @@ def draw_footer_on_canvas(
     font_scale = float(layout["font_scale"])
     place_mixed_text_on_canvas(
         canvas_widget,
-        "Open-loop First-order Motor Velocity Model အတွက် အကြံပြုတွက်ချက်မှု",
+        "Open-loop motor · Protocol 2 UART/USB နှင့် ROS 2 Control အကြံပြုတွက်ချက်မှု",
         float(layout["width"]) / 2.0,
         int(layout["footer_y"]),
         scale_font_px(13, font_scale),

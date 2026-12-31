@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Dict, Sequence, Tuple
+from typing import Dict, List, Sequence, Tuple
 
 import tkinter as tk
 from PIL import Image, ImageDraw, ImageTk
@@ -211,6 +211,12 @@ def draw_pipeline_tab_bar_on_canvas(
 def handle_pipeline_tab_click(canvas_widget: tk.Canvas, tab_index: int) -> None:
     canvas_widget.pipeline_active_tab_index = tab_index
     layout = getattr(canvas_widget, "current_layout", None)
-    if layout is None:
-        return
-    draw_pipeline_tab_bar_on_canvas(canvas_widget, layout, tab_index)
+    if layout is not None:
+        draw_pipeline_tab_bar_on_canvas(canvas_widget, layout, tab_index)
+    tab_changed_callback = getattr(
+        canvas_widget,
+        "on_pipeline_tab_changed",
+        None,
+    )
+    if tab_changed_callback is not None:
+        tab_changed_callback(tab_index)

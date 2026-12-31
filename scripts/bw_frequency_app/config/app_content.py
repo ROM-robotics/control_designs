@@ -1,4 +1,4 @@
-"""Static application text content: checklist, tabs, formulas and placeholders."""
+"""Static application text content: checklist, tabs, input specs and table placeholders."""
 
 from __future__ import annotations
 
@@ -67,17 +67,17 @@ PIPELINE_TAB_SPECS = [
     (
         "MCU",
         "Motor Loop",
-        "Motor PWM · Encoder feedback · 100 Hz loop example",
+        "Motor PWM · Encoder feedback · τ-based sampling",
     ),
     (
         "UART / USB",
         "Serial Link",
-        "Serial command link · 115200 baud example",
+        "Serial link · Protocol 2 baud & control range",
     ),
     (
         "ROS 2 Control",
         "Motion Command",
-        "Motion controller · trajectory / velocity command",
+        "controller_manager update rate · child publish caps",
     ),
     (
         "Navigation",
@@ -86,32 +86,224 @@ PIPELINE_TAB_SPECS = [
     ),
 ]
 
-FORMULA_MOTOR_BANDWIDTH = r"f_{BW} = \frac{1}{2\pi\tau}"
-FORMULA_SAMPLING_FREQUENCY = (
-    r"f_s = (10 \sim 20)\,f_{BW}, \quad T_s = \frac{1}{f_s}"
-)
-FORMULA_DEBUG_LOG = r"f_{\mathrm{log}} \approx 20\,f_{BW}"
+RESULT_TABLE_COLUMN_TITLES = ("PARAMETER", "RECOMMENDATION", "NOTE")
 
-PLACEHOLDER_RESULT_ROWS = [
+TAB_INPUT_SPECS = [
     {
-        "title": "MOTOR BANDWIDTH FREQUENCY",
-        "value": "— Hz",
-        "detail": "Open-loop velocity plant",
-        "formula": FORMULA_MOTOR_BANDWIDTH,
-        "accent": "accent_yellow",
+        "mode": "tau",
+        "label": "INPUT",
+        "heading": "Motor Time Constant  τ",
+        "description": "First-order plant အတွက် τ (ms) ကို ထည့်ပါ။",
+        "prefix": "τ =",
+        "unit": "ms",
+        "example": "ဥပမာ — τ = 50 ms",
+        "status_idle": "τ ထည့်ပြီး Frequency များ အလိုအလျောက် တွက်ပေးမည်။",
+        "calculate_label": "Calculate Frequencies",
+        "checklist_label": "τ မထည့်မီ စစ်ဆေးရန်  ·  Checklist",
     },
     {
-        "title": "SUGGESTED SAMPLING FREQUENCY",
-        "value": "— Hz",
-        "detail": "Recommended 20× · Range 10×–20× f_BW",
-        "formula": FORMULA_SAMPLING_FREQUENCY,
-        "accent": "button_primary",
+        "mode": "sample_frequency",
+        "label": "INPUT",
+        "heading": "Sample Frequency  f_s",
+        "description": "Protocol 2 UART/USB link အတွက် sample frequency (Hz) ကို ထည့်ပါ။",
+        "prefix": "f_s =",
+        "unit": "Hz",
+        "example": "ဥပမာ — 200 Hz",
+        "status_idle": "f_s ထည့်ပြီး baud rate နှင့် frequency အကြံပြုချက်များ တွက်ပေးမည်။",
+        "calculate_label": "Calculate Recommendations",
+        "checklist_label": None,
     },
     {
-        "title": "DEBUG LOG FREQUENCY",
-        "value": "— Hz",
-        "detail": "Recommended 20× f_BW · Min 10× · High-res 50×",
-        "formula": FORMULA_DEBUG_LOG,
-        "accent": "foreground_muted",
+        "mode": "sample_frequency",
+        "label": "INPUT",
+        "heading": "Sample Frequency  f_s",
+        "description": "ROS 2 controller_manager အတွက် sample frequency (Hz) ကို ထည့်ပါ။",
+        "prefix": "f_s =",
+        "unit": "Hz",
+        "example": "ဥပမာ — 200 Hz",
+        "status_idle": "f_s ထည့်ပြီး ROS 2 Control အကြံပြုချက်များ တွက်ပေးမည်။",
+        "calculate_label": "Calculate Recommendations",
+        "checklist_label": None,
+    },
+    {
+        "mode": "navigation",
+        "label": "GUIDE",
+        "heading": "Navigation Loop",
+        "description": "Navigation frequency သည် fixed outer-loop guideline ဖြစ်ပြီး input မလိုအပ်ပါ။",
+        "guide_lines": [
+            "• Recommended path rate — 10 Hz",
+            "• Usable outer-loop range — 5–20 Hz",
+            "• Keep navigation topics ≤ controller_manager rate",
+            "• Navigation stays below the motion-control loop",
+        ],
     },
 ]
+
+MCU_PLACEHOLDER_RESULT_ROWS = [
+    {
+        "label": "Motor bandwidth f_BW",
+        "value": "— Hz",
+        "note": "Enter τ to calculate bandwidth",
+        "tone": "normal",
+    },
+    {
+        "label": "Usable sample frequency",
+        "value": "— Hz",
+        "note": "10×–20× f_BW · choose inside this range",
+        "tone": "normal",
+    },
+    {
+        "label": "Max sample frequency",
+        "value": "— Hz",
+        "note": "20× f_BW · recommended upper bound",
+        "tone": "highlight",
+    },
+    {
+        "label": "Sample period range",
+        "value": "— ms",
+        "note": "Ts = 1 / f_s over the usable range",
+        "tone": "normal",
+    },
+    {
+        "label": "Debug log frequency",
+        "value": "— Hz",
+        "note": "Recommended 20× · high-res 50× f_BW",
+        "tone": "normal",
+    },
+]
+
+UART_PLACEHOLDER_RESULT_ROWS = [
+    {
+        "label": "Sample frequency f_s",
+        "value": "— Hz",
+        "note": "Enter sample frequency to analyze link",
+        "tone": "normal",
+    },
+    {
+        "label": "Required minimum baud",
+        "value": "— bps",
+        "note": "Protocol 2 32+72 B · 8N1 · 20% reserve + 1 ms",
+        "tone": "normal",
+    },
+    {
+        "label": "Recommended baud rate",
+        "value": "— bps",
+        "note": "Lowest standard baud with full 1:1 coverage",
+        "tone": "highlight",
+    },
+    {
+        "label": "Recommended control rate",
+        "value": "— Hz",
+        "note": "Input fits within Protocol 2 link capacity",
+        "tone": "normal",
+    },
+    {
+        "label": "Max supported frequency",
+        "value": "— Hz",
+        "note": "Full-coverage capacity at recommended baud",
+        "tone": "normal",
+    },
+    {
+        "label": "Cycle budget usage",
+        "value": "— %",
+        "note": "Wire time + overhead / cycle period",
+        "tone": "normal",
+    },
+    {
+        "label": "Data timeout / handshake",
+        "value": "3–5 ms data",
+        "note": "Handshake 1000 ms · read timeout inside cycle",
+        "tone": "normal",
+    },
+]
+
+ROS2_CONTROL_PLACEHOLDER_RESULT_ROWS = [
+    {
+        "label": "Controller update rate",
+        "value": "— Hz",
+        "note": "controller_manager.update_rate",
+        "tone": "highlight",
+    },
+    {
+        "label": "Recommended baud rate",
+        "value": "— bps",
+        "note": "Protocol 2 link for the requested sample rate",
+        "tone": "normal",
+    },
+    {
+        "label": "Max child publish rate",
+        "value": "— Hz",
+        "note": "Highest active child cap · never above CM rate",
+        "tone": "normal",
+    },
+    {
+        "label": "JSB / odom / cmd_vel",
+        "value": "— Hz",
+        "note": "joint_state_broadcaster · odometry · cmd_vel",
+        "tone": "normal",
+    },
+    {
+        "label": "GPIO slow status",
+        "value": "— Hz",
+        "note": "13 topics · default 1 Hz",
+        "tone": "normal",
+    },
+    {
+        "label": "GPIO safety status",
+        "value": "— Hz",
+        "note": "5 topics · default 10 Hz",
+        "tone": "normal",
+    },
+    {
+        "label": "GPIO yaw status",
+        "value": "— Hz",
+        "note": "2 topics · default 100 Hz",
+        "tone": "normal",
+    },
+]
+
+NAVIGATION_PLACEHOLDER_RESULT_ROWS = [
+    {
+        "label": "Navigation frequency range",
+        "value": "5.0–20.0 Hz",
+        "note": "Fixed outer path-planning / localization guideline",
+        "tone": "normal",
+    },
+    {
+        "label": "Recommended path rate",
+        "value": "10.0 Hz",
+        "note": "Recommended mobile robot navigation rate",
+        "tone": "highlight",
+    },
+    {
+        "label": "Max navigation rate",
+        "value": "20.0 Hz",
+        "note": "Practical upper bound for DDS / command smoothing",
+        "tone": "normal",
+    },
+    {
+        "label": "Controller coupling",
+        "value": "≤ CM rate",
+        "note": "Child navigation topics stay at or below CM rate",
+        "tone": "normal",
+    },
+]
+
+TAB_PLACEHOLDER_RESULT_ROWS = (
+    tuple(MCU_PLACEHOLDER_RESULT_ROWS),
+    tuple(UART_PLACEHOLDER_RESULT_ROWS),
+    tuple(ROS2_CONTROL_PLACEHOLDER_RESULT_ROWS),
+    tuple(NAVIGATION_PLACEHOLDER_RESULT_ROWS),
+)
+
+
+def get_tab_placeholder_result_rows(tab_index: int) -> Tuple[Dict[str, str], ...]:
+    """Return placeholder table rows for the requested pipeline tab."""
+    safe_tab_index = tab_index if 0 <= tab_index < len(TAB_PLACEHOLDER_RESULT_ROWS) else 0
+    return TAB_PLACEHOLDER_RESULT_ROWS[safe_tab_index]
+
+
+def get_tab_input_spec(tab_index: int) -> Dict[str, object]:
+    """Return the input-card content spec for the requested pipeline tab."""
+    safe_tab_index = tab_index if 0 <= tab_index < len(TAB_INPUT_SPECS) else 0
+    return TAB_INPUT_SPECS[safe_tab_index]

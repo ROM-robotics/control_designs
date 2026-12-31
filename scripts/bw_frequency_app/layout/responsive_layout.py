@@ -5,10 +5,7 @@ from __future__ import annotations
 import math
 from typing import Dict, List, Tuple
 
-from bw_frequency_app.config.app_content import (
-    PIPELINE_TAB_SPECS,
-    PLACEHOLDER_RESULT_ROWS,
-)
+from bw_frequency_app.config.app_content import PIPELINE_TAB_SPECS
 from bw_frequency_app.config.layout_constants import (
     BASE_WINDOW_HEIGHT,
     BASE_WINDOW_WIDTH,
@@ -33,22 +30,18 @@ def scale_control_px(base_px: float, font_scale: float) -> int:
     return max(1, int(round(base_px * font_scale)))
 
 
-def compute_result_row_bounds(
+def compute_results_table_bounds(
     results_card_bounds: Tuple[int, int, int, int],
     scale: float,
-) -> List[Tuple[int, int, int, int]]:
-    card_left, card_top, card_right, _card_bottom = results_card_bounds
+) -> Tuple[int, int, int, int]:
+    card_left, card_top, card_right, card_bottom = results_card_bounds
     padding_x = scale_layout_px(24, scale)
-    content_left = card_left + padding_x
-    content_right = card_right - padding_x
-    row_top_start = card_top + scale_layout_px(50, scale)
-    row_height = scale_layout_px(112, scale)
-    row_gap = scale_layout_px(9, scale)
-    row_bounds: List[Tuple[int, int, int, int]] = []
-    for row_index in range(len(PLACEHOLDER_RESULT_ROWS)):
-        row_top = row_top_start + row_index * (row_height + row_gap)
-        row_bounds.append((content_left, row_top, content_right, row_top + row_height))
-    return row_bounds
+    return (
+        card_left + padding_x,
+        card_top + scale_layout_px(50, scale),
+        card_right - padding_x,
+        card_bottom - scale_layout_px(18, scale),
+    )
 
 
 def compute_main_layout(canvas_width: int, canvas_height: int) -> Dict[str, object]:
@@ -97,7 +90,7 @@ def compute_main_layout(canvas_width: int, canvas_height: int) -> Dict[str, obje
         "glass_bounds": glass_bounds,
         "input_card_bounds": input_card_bounds,
         "results_card_bounds": results_card_bounds,
-        "result_row_bounds": compute_result_row_bounds(results_card_bounds, scale),
+        "results_table_bounds": compute_results_table_bounds(results_card_bounds, scale),
         "glass_radius": scale_layout_px(28, scale),
         "card_radius": scale_layout_px(18, scale),
         "row_radius": scale_layout_px(14, scale),
