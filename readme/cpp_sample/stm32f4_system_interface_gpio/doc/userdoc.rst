@@ -82,7 +82,7 @@ Tutorial steps
 
    .. code-block:: shell
 
-    ros2 topic pub --rate 30 /diffbot_base_controller/cmd_vel_unstamped geometry_msgs/msg/Twist "linear:
+    ros2 topic pub --rate 50 /diffbot_base_controller/cmd_vel_unstamped geometry_msgs/msg/Twist "linear:
       x: 0.7
       y: 0.0
       z: 0.0

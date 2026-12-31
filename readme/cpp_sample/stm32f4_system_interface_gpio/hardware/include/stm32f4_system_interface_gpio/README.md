@@ -28,7 +28,7 @@ sequenceDiagram
     end
 
     Note over PC,STM32: Normal Operation
-    loop 100Hz
+    loop 200Hz
         STM32->>PC: 25-token data
         PC->>STM32: 15-token command
     end
@@ -38,7 +38,14 @@ sequenceDiagram
     STM32->>STM32: streaming = 0, RPM = 0
 ```
 
-### Timeout (STM32 Side)
+### Timeout (PC & STM32 Side)
+
+| Timeout | Value | Purpose |
+|---------|-------|---------|
+| Data `timeout_ms` | 3–5 ms (current: 3 ms) | `read_values()` / data reads |
+| Handshake `handshake_timeout_ms` | 1000 ms | `ROM_HANDSHAKE` → `ROM_ACK` wait |
+| ROS `cmd_vel_timeout` | 0.5 s | zero velocity when `/cmd_vel` stops |
+| STM32 PC-data timeout | 2 s | auto-disable streaming/RPM |
 
 PC ဆီက 2 sec data မရရင် STM32 က auto-disable:
 

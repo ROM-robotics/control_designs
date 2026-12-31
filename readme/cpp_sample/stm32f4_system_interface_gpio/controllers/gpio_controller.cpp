@@ -2,14 +2,55 @@
 
 #include <string>
 
+#include "rclcpp_lifecycle/lifecycle_node.hpp"
+
 namespace stm32f4_system_interface_gpio
 {
+namespace
+{
+bool is_periodic_publish_due(
+  double now_seconds, double rate_hz, double & last_publish_seconds)
+{
+  if (rate_hz <= 0.0) {
+    return false;
+  }
+  const double period_seconds = 1.0 / rate_hz;
+  if (
+    last_publish_seconds < 0.0 || now_seconds < last_publish_seconds ||
+    now_seconds - last_publish_seconds >= period_seconds - 1e-9)
+  {
+    last_publish_seconds = now_seconds;
+    return true;
+  }
+  return false;
+}
+
+bool load_positive_rate_parameter(
+  rclcpp_lifecycle::LifecycleNode & node,
+  const std::string & parameter_name,
+  double & destination)
+{
+  destination = node.get_parameter(parameter_name).as_double();
+  if (destination > 0.0) {
+    return true;
+  }
+  RCLCPP_ERROR(
+    node.get_logger(),
+    "Parameter '%s' must be greater than zero; got %.3f",
+    parameter_name.c_str(), destination);
+  return false;
+}
+}  // namespace
+
 controller_interface::CallbackReturn GPIOController::on_init()
 { // Edited
   try
   {
     auto_declare<std::vector<std::string>>("inputs", std::vector<std::string>()); // ?
     auto_declare<std::vector<std::string>>("outputs", std::vector<std::string>());
+    auto_declare<double>("slow_status_publish_rate_hz", 1.0);
+    auto_declare<double>("safety_status_publish_rate_hz", 10.0);
+    auto_declare<double>("yaw_status_publish_rate_hz", 100.0);
   }
   catch (const std::exception & e)
   {
@@ -44,75 +85,91 @@ controller_interface::InterfaceConfiguration GPIOController::state_interface_con
 
 
 controller_interface::return_type GPIOController::update(
-  const rclcpp::Time & /*time*/, const rclcpp::Duration & /*period*/)
+  const rclcpp::Time & time, const rclcpp::Duration & /*period*/)
 { 
+  const double now_seconds = time.seconds();
+  const bool publish_slow_status = is_periodic_publish_due(
+    now_seconds, slow_status_publish_rate_hz_, slow_status_last_publish_seconds_);
+  const bool publish_safety_status = is_periodic_publish_due(
+    now_seconds, safety_status_publish_rate_hz_, safety_status_last_publish_seconds_);
+  const bool publish_yaw_status = is_periodic_publish_due(
+    now_seconds, yaw_status_publish_rate_hz_, yaw_status_last_publish_seconds_);
+
   RCLCPP_DEBUG(get_node()->get_logger(), "%s: (%f)", state_interfaces_[0].get_name().c_str(), state_interfaces_[0].get_value());
   
 
-  gpio_msg0_.data = static_cast<float>(state_interfaces_[0].get_value());
-  gpio_publisher0_->publish(gpio_msg0_);
+  if (publish_slow_status) {
+    gpio_msg0_.data = static_cast<float>(state_interfaces_[0].get_value());
+    gpio_publisher0_->publish(gpio_msg0_);
 
-  gpio_msg1_.data = static_cast<float>(state_interfaces_[1].get_value());
-  gpio_publisher1_->publish(gpio_msg1_);
+    gpio_msg1_.data = static_cast<float>(state_interfaces_[1].get_value());
+    gpio_publisher1_->publish(gpio_msg1_);
 
-  gpio_msg2_.data = static_cast<float>(state_interfaces_[2].get_value());
-  gpio_publisher2_->publish(gpio_msg2_);
+    gpio_msg2_.data = static_cast<float>(state_interfaces_[2].get_value());
+    gpio_publisher2_->publish(gpio_msg2_);
 
-  gpio_msg3_.data = static_cast<float>(state_interfaces_[3].get_value());
-  gpio_publisher3_->publish(gpio_msg3_);
+    gpio_msg3_.data = static_cast<float>(state_interfaces_[3].get_value());
+    gpio_publisher3_->publish(gpio_msg3_);
 
 
   
-  gpio_msg4_.data = static_cast<float>(state_interfaces_[4].get_value());
-  gpio_publisher4_->publish(gpio_msg4_);
+    gpio_msg4_.data = static_cast<float>(state_interfaces_[4].get_value());
+    gpio_publisher4_->publish(gpio_msg4_);
 
-  gpio_msg5_.data = static_cast<float>(state_interfaces_[5].get_value());
-  gpio_publisher5_->publish(gpio_msg5_);
+    gpio_msg5_.data = static_cast<float>(state_interfaces_[5].get_value());
+    gpio_publisher5_->publish(gpio_msg5_);
 
-  gpio_msg6_.data = static_cast<float>(state_interfaces_[6].get_value());
-  gpio_publisher6_->publish(gpio_msg6_);
+    gpio_msg6_.data = static_cast<float>(state_interfaces_[6].get_value());
+    gpio_publisher6_->publish(gpio_msg6_);
 
-  gpio_msg7_.data = static_cast<float>(state_interfaces_[7].get_value());
-  gpio_publisher7_->publish(gpio_msg7_);
-
-
-
-  gpio_msg8_.data = static_cast<float>(state_interfaces_[8].get_value());
-  gpio_publisher8_->publish(gpio_msg8_);
-
-  gpio_msg9_.data = static_cast<float>(state_interfaces_[9].get_value());
-  gpio_publisher9_->publish(gpio_msg9_);
-
-  gpio_msg10_.data = static_cast<float>(state_interfaces_[10].get_value());
-  gpio_publisher10_->publish(gpio_msg10_);
-
-  gpio_msg11_.data = static_cast<float>(state_interfaces_[11].get_value());
-  gpio_publisher11_->publish(gpio_msg11_);
+    gpio_msg7_.data = static_cast<float>(state_interfaces_[7].get_value());
+    gpio_publisher7_->publish(gpio_msg7_);
 
 
-  gpio_msg12_.data = static_cast<float>(state_interfaces_[12].get_value());
-  gpio_publisher12_->publish(gpio_msg12_);
 
-  gpio_msg13_.data = static_cast<float>(state_interfaces_[13].get_value());
-  gpio_publisher13_->publish(gpio_msg13_);
+    gpio_msg8_.data = static_cast<float>(state_interfaces_[8].get_value());
+    gpio_publisher8_->publish(gpio_msg8_);
 
-  gpio_msg14_.data = static_cast<float>(state_interfaces_[14].get_value());
-  gpio_publisher14_->publish(gpio_msg14_);
+    gpio_msg9_.data = static_cast<float>(state_interfaces_[9].get_value());
+    gpio_publisher9_->publish(gpio_msg9_);
+  }
 
-  gpio_msg15_.data = static_cast<float>(state_interfaces_[15].get_value());
-  gpio_publisher15_->publish(gpio_msg15_);
+  if (publish_safety_status) {
+    gpio_msg10_.data = static_cast<float>(state_interfaces_[10].get_value());
+    gpio_publisher10_->publish(gpio_msg10_);
 
-  gpio_msg16_.data = static_cast<float>(state_interfaces_[16].get_value());
-  gpio_publisher16_->publish(gpio_msg16_);
+    gpio_msg11_.data = static_cast<float>(state_interfaces_[11].get_value());
+    gpio_publisher11_->publish(gpio_msg11_);
 
-  gpio_msg17_.data = static_cast<float>(state_interfaces_[17].get_value());
-  gpio_publisher17_->publish(gpio_msg17_);
 
-  gpio_msg18_.data = static_cast<float>(state_interfaces_[18].get_value());
-  gpio_publisher18_->publish(gpio_msg18_);
+    gpio_msg12_.data = static_cast<float>(state_interfaces_[12].get_value());
+    gpio_publisher12_->publish(gpio_msg12_);
 
-  gpio_msg19_.data = static_cast<float>(state_interfaces_[19].get_value());
-  gpio_publisher19_->publish(gpio_msg19_);
+    gpio_msg16_.data = static_cast<float>(state_interfaces_[16].get_value());
+    gpio_publisher16_->publish(gpio_msg16_);
+
+    gpio_msg17_.data = static_cast<float>(state_interfaces_[17].get_value());
+    gpio_publisher17_->publish(gpio_msg17_);
+  }
+
+  if (publish_slow_status) {
+    gpio_msg13_.data = static_cast<float>(state_interfaces_[13].get_value());
+    gpio_publisher13_->publish(gpio_msg13_);
+
+    gpio_msg14_.data = static_cast<float>(state_interfaces_[14].get_value());
+    gpio_publisher14_->publish(gpio_msg14_);
+
+    gpio_msg15_.data = static_cast<float>(state_interfaces_[15].get_value());
+    gpio_publisher15_->publish(gpio_msg15_);
+  }
+
+  if (publish_yaw_status) {
+    gpio_msg18_.data = static_cast<float>(state_interfaces_[18].get_value());
+    gpio_publisher18_->publish(gpio_msg18_);
+
+    gpio_msg19_.data = static_cast<float>(state_interfaces_[19].get_value());
+    gpio_publisher19_->publish(gpio_msg19_);
+  }
 
   
 
@@ -171,6 +228,19 @@ controller_interface::CallbackReturn GPIOController::on_configure(
   {
     inputs_ = get_node()->get_parameter("inputs").as_string_array();
     outputs_ = get_node()->get_parameter("outputs").as_string_array();
+    if (
+      !load_positive_rate_parameter(
+        *get_node(), "slow_status_publish_rate_hz", slow_status_publish_rate_hz_) ||
+      !load_positive_rate_parameter(
+        *get_node(), "safety_status_publish_rate_hz", safety_status_publish_rate_hz_) ||
+      !load_positive_rate_parameter(
+        *get_node(), "yaw_status_publish_rate_hz", yaw_status_publish_rate_hz_))
+    {
+      return LifecycleNodeInterface::CallbackReturn::ERROR;
+    }
+    slow_status_last_publish_seconds_ = -1.0;
+    safety_status_last_publish_seconds_ = -1.0;
+    yaw_status_last_publish_seconds_ = -1.0;
 
     initMsgs();
 
@@ -313,6 +383,9 @@ void GPIOController::initMsgs()
 controller_interface::CallbackReturn GPIOController::on_activate(
   const rclcpp_lifecycle::State & /*previous_state*/)
 { // Edited
+  slow_status_last_publish_seconds_ = -1.0;
+  safety_status_last_publish_seconds_ = -1.0;
+  yaw_status_last_publish_seconds_ = -1.0;
   return LifecycleNodeInterface::CallbackReturn::SUCCESS;
 }
 

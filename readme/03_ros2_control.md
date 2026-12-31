@@ -279,18 +279,127 @@ Readme 02 က Protocol 2 အတွက် —
 
 ---
 
-## $\color{red}{\text{နိဂုံး}}$
+## $\color{red}{\text{Q1. Controller Manager ရဲ့ update rate 10 Hz ဆိုတာ ဘာလဲ၊ သူ့ရဲ့ node တွေရဲ့ frequency ဘယ်လိုဖြစ်မလဲ?}}$
 
-- **ROS 2/ros2_control control loop** — 10 Hz ($T_s=100$ ms); `loop_rate=10` xacro ထဲတွင်ရှိသော်လည်း C++ က အသုံးမပြုဘဲ `controller_manager.update_rate` က ထိန်းချုပ်သည်။
-- **STM32 firmware (doc)** — 100 Hz ($T_s=10$ ms), 25-token data / 15-token command; 2 s PC-data timeout; firmware source မပါ။
-- **UART/Protocol 2** — 115200 8N1; `PC_DATA` 32 B = 2.778 ms; `MCU_DATA` 72 B = 6.250 ms; 100 Hz တွင် direction အလိုက် 27.78% / 62.5%, sequential 90.28%; 200 Hz မှာ MCU_DATA မဆံ့ပါ။
-- **Timeouts** — serial 1000 ms, handshake 10 attempts (worst 10 s), `cmd_vel_timeout` 500 ms, STM32 doc timeout 2000 ms, log throttle 5000 ms။
-- **Readme 01/02 ချိတ်ဆက်မှု** — Package ရဲ့ ROS 10 Hz loop သည် guideline 10–20× အရ control bandwidth 0.5–1 Hz သာ ပေးနိုင်ပြီး STM32 doc 100 Hz က 5–10 Hz ပေးနိုင်သည်။ Motor $\tau$ မရှိသဖြင့် plant bandwidth တိုက်ရိုက်တွက်မရပါ။ Protocol 2 packet timing သည် Readme 02 တွက်ချက်မှုများနှင့် ကိုက်ညီပြီး 200 Hz reference example အတွက် 115200 baud မလုံလောက်ကြောင်း အတည်ပြုသည်။
+**ဖြေ —** `controller_manager` ရဲ့ `update_rate: 10` Hz ဆိုတာ **ros2_control control loop ရဲ့ target frequency** ဖြစ်ပါတယ်။ ဆိုလိုတာက controller_manager က —
 
-References:
+$$
+T_{update} = \frac{1}{10\,\text{Hz}} = 100\,\text{ms}
+$$
 
-- [Control Loop Design — အခြေခံ အကျဉ်းချုပ်](01_bw_frequency_to_sampling_frequency.md)
-- [Communication Frequency နှင့် UART/Protocol 2](02_with_communication_frequency.md)
-- [Package README](../cpp_sample/stm32f4_system_interface_gpio/README.md)
-- [Handshake & Graceful Disconnect README](../cpp_sample/stm32f4_system_interface_gpio/hardware/include/stm32f4_system_interface_gpio/README.md)
-- [Protocol 2 definition](../cpp_sample/stm32f4_system_interface_gpio/hardware/include/stm32f4_system_interface_gpio/rom_communication.h)
+period ဖြင့် control cycle တစ်ခုစီကို လည်ပတ်ပြီး cycle တစ်ခုစီမှာ —
+
+1. Hardware interface ရဲ့ `read()` ကို ခေါ်သည် — MCU/sensor state များကို state interface ထဲ ထည့်သည်
+2. Active controller အားလုံးရဲ့ `update(time, period)` ကို အစဉ်လိုက် ခေါ်သည် — `joint_state_broadcaster`၊ `diffbot_base_controller`၊ `gpio_controller`
+3. Hardware interface ရဲ့ `write()` ကို ခေါ်သည် — command interface ထဲက command များကို MCU ဆီ ပို့သည်
+
+ဒါကြောင့် `update_rate: 10` Hz က **controller update rate နှင့် hardware read/write rate နှစ်ခုလုံးကို သတ်မှတ်သည်**။ ၎င်းသည် ROS 2 executor ရဲ့ spin frequency မဟုတ်ပါ၊ node တစ်ခုချင်းစီရဲ့ သီးခြား timer frequency လည်း မဟုတ်ပါ။
+
+### $\color{cyan}{\text{Controller / Node Frequency များ}}$
+
+| Component | Frequency / Timing | အသေးစိတ် |
+| --- | --- | --- |
+| `controller_manager` control loop | **10 Hz target** (`100 ms`) | `read()` → controllers `update()` → `write()` cycle ကို သတ်မှတ်သည် |
+| `controller_manager` node executor spin | **Event-driven** (fixed rate မရှိ) | Service/topic/parameter callback များ ရောက်လာသည့်အခါ ချက်ချင်း လုပ်သည်။ 10 Hz နဲ့ ကန့်သတ်မထားပါ |
+| `joint_state_broadcaster` `update()` | **10 Hz** | controller_manager cycle တစ်ခုလျှင် တစ်ကြိမ် `update()` ခေါ်သည်။ `/joint_states` ကို ထို rate ဖြင့် publish လုပ်သည် |
+| `diffbot_base_controller` `update()` | **10 Hz** | wheel command တွက်ချက်မှုနှင့် command timeout စစ်ဆေးမှုကို cycle တစ်ခုလျှင် တစ်ကြိမ် လုပ်သည် |
+| `diffbot_base_controller` odom/TF publish | **10 Hz** | `publish_rate: 10.0` အရ publish လုပ်သည် |
+| `/cmd_vel` subscription callback | **Event-driven** (ဥပမာ 30 Hz teleop) | Message ရောက်တိုင်း callback run သည်။ သို့သော် wheel command ကို 10 Hz `update()` မှသာ hardware ဆီ ရောက်စေသည်။ 30 Hz ပို့လျှင် 10 Hz update အတွင်း နောက်ဆုံး message ကိုသာ သုံးသည် |
+| `gpio_controller` `update()` | **10 Hz** | update တစ်ကြိမ်လျှင် status topic 20 ခု publish လုပ်ပြီး command subscription များမှ ရရှိထားသည့် command ကို command interface သို့ ရေးသည် |
+| `gpio_controller` command subscription callbacks | **Event-driven** | Command message ရောက်သည့်အခါ shared pointer ကို update လုပ်သည်။ Hardware write က နောက် 10 Hz cycle တွင် ဖြစ်သည် |
+| Hardware `read()` / `write()` | **10 Hz** | MCU က 100 Hz stream ပို့နေသော်လည်း ROS ဘက်က `read()` ကို 100 ms တစ်ကြိမ်သာ ခေါ်သဖြင့် state interface update သည် 10 Hz ဖြစ်သည် |
+| `display` TUI node | သီးခြား — spin poll **5 ms** (~200 Hz)၊ render **100 ms** (10 Hz) | controller_manager ရဲ့ `update_rate` နဲ့ မသက်ဆိုင်ပါ။ Topic များကို subscribe လုပ်ပြီး ကိုယ်ပိုင် thread ဖြင့် run သည် |
+| `robot_state_publisher` / `rviz2` / spawner | သီးခြား node များ | controller_manager control loop နဲ့ မသက်ဆိုင်ပါ။ `robot_state_publisher` သည် `/joint_states` ရောက်သည့်အခါ (ခန့်မှန်း 10 Hz) TF ထုတ်သည်။ RViz က ကိုယ်ပိုင် render timing ရှိသည် |
+
+### $\color{cyan}{\text{နားလည်ရမည့် အချက်များ}}$
+
+- **Controller များသည် သီးခြား 10 Hz timer များ မဟုတ်ပါ** — controller အားလုံးကို controller_manager ရဲ့ cycle တစ်ခုတည်းထဲမှာ အစဉ်လိုက် `update()` ခေါ်သည်။ ထို့ကြောင့် controller တစ်ခုချင်းစီအတွက် သီးခြား frequency မရှိဘဲ **အားလုံး 10 Hz update rate ကို မျှဝေသုံးစွဲသည်**။ controller တစ်ခုက `update()` ကြာလျှင် ကျန် controller များနှင့် hardware `write()` အားလုံး နောက်ကျမည်ဖြစ်ပြီး 100 ms cycle budget ထဲမှာ `read()` + controller အားလုံး၏ `update()` + `write()` စုစုပေါင်း ဆံ့ရမည်။
+- **10 Hz သည် target rate သာဖြစ်သည်** — `read()` က `timeout_ms = 1000 ms` အထိ block ဖြစ်နိုင်သည် သို့မဟုတ် `update()` များ စုစုပေါင်း 100 ms ကျော်လျှင် အမှန်တကယ် update frequency က 10 Hz အောက် ကျဆင်းနိုင်သည်။ controller_manager က overrun/missed update rate သတိပေးချက် ထုတ်နိုင်သည်။
+- **Topic frequency နှင့် Controller update frequency မတူညီနိုင်ပါ** — `/cmd_vel` ကို 30 Hz နဲ့ ပို့နိုင်သော်လည်း `diffbot_base_controller.update()` နှင့် hardware `write()` က 10 Hz ဖြစ်နေမည်။ အလားတူ `/gpio_controller/.../command` ကို မည်သည့် rate နဲ့မဆို ပို့နိုင်သော်လည်း hardware ဆီရောက်သည့် update rate က 10 Hz ဖြစ်သည်။
+- **Publisher များ၏ rate** — `/joint_states` နှင့် `/gpio_controller/.../status` တို့သည် controller update အတိုင်း 10 Hz ဖြစ်ပြီး odom/TF က `publish_rate: 10.0` အတိုင်း ဖြစ်သည်။ `robot_state_publisher` နှင့် TUI ကဲ့သို့ node များက မိမိတို့ timing အတိုင်း သီးခြား run သည်။
+- **Frequency ပြောင်းလိုလျှင်** — `diffbot_controllers.yaml` ထဲက `controller_manager.update_rate` ကို ပြောင်းရမည်။ xacro ထဲက `loop_rate` parameter ကို ပြောင်းရုံဖြင့် မရပါ၊ ၎င်းကို C++ က အသုံးမပြုပါ။ ဥပမာ 100 Hz လိုချင်လျှင် `update_rate: 100` ဖြစ်ရမည်ဖြစ်ပြီး 100 Hz period 10 ms ထဲမှာ `read()` + controller `update()` + `write()` အားလုံး ဆံ့ရမည်။ ထိုအခါ Protocol 2 `PC_DATA` 2.778 ms + `MCU_DATA` 6.25 ms က sequential 9.028 ms ဖြစ်သဖြင့် serial timing ကိုပါ ပြန်စစ်ရမည်။
+- **MCU ၏ 100 Hz နှင့် ROS ၏ 10 Hz** — firmware documentation အရ MCU က 100 Hz stream ပို့နေသော်လည်း ROS control loop က 10 Hz ဖြစ်နေလျှင် ROS ဘက်က state ကို 100 ms တစ်ကြိမ်သာ ဖတ်မည်ဖြစ်ပြီး MCU frame 10 ခုအနက် 1 ခုသာ consume ဖြစ်မည်။ ထို့ကြောင့် actual control/sensor update frequency ကို 10 Hz ဟု သတ်မှတ်ရမည်ဖြစ်ပြီး MCU stream 100 Hz ကို ROS loop frequency မဟုတ်ဘဲ communication stream rate အဖြစ်သာ ရှုရမည်။
+
+---
+
+## $\color{red}{\text{Q2. STM32 firmware ကို 200 Hz ပြောင်းလျှင် controller\_manager update\_rate ကိုပါ 200 Hz ပြောင်းသင့်သလဲ၊ PC နဲ့ ROS 2 စနစ်က လိုက်နိုင်မလား?}}$
+
+**အဓိကအဖြေ —** လက်ရှိ package ထဲတွင် firmware source `main.c` မပါသဖြင့် STM32 firmware ကို တိုက်ရိုက်ပြောင်း၍ မရပါ။ 200 Hz ရည်ရွယ်လျှင် **MCU control loop + TIM9 transmit + UART/USB link + timeout tick** အားလုံးကို ပြောင်းရမည်ဖြစ်ပြီး package README ထဲက 100 Hz စာသားကိုသာ ပြောင်းရုံဖြင့် firmware အမှန်တကယ် 200 Hz မဖြစ်ပါ။
+
+`controller_manager` ကို 200 Hz ပြောင်းသင့်သလဲဆိုတာက **link နှင့် firmware အရင် 200 Hz ကို အမှန်တကယ် ထောက်ပံ့နိုင်မှသာ** ပြောင်းသင့်ပါသည်။ လက်ရှိ `baud_rate = 115200` ဖြင့် 200 Hz မဖြစ်နိုင်ပါ။ `update_rate: 200` ကို တစ်ခုတည်း ပြောင်းလိုက်လျှင် 5 ms cycle ထဲမှာ frame တစ်ခုလုံး မဝင်နိုင်ဘဲ serial buffer စုပုံခြင်း၊ stale data ဖတ်ခြင်း၊ controller loop overrun ဖြစ်ခြင်းနှင့် read timeout ကြောင့် 5 ms cycle များ ဆက်တိုက် လွတ်သွားခြင်းတို့ ဖြစ်နိုင်ပါသည်။
+
+### $\color{cyan}{\text{200 Hz အတွက် UART Capacity ပြန်တွက်ချက်ခြင်း}}$
+
+200 Hz ၏ period မှာ —
+
+$$
+T_s = \frac{1}{200\,\text{Hz}} = 5\,\text{ms}
+$$
+
+Protocol 2 packet များသည် 8N1 ဖြင့် byte တစ်ခုလျှင် 10 bits ဖြစ်သဖြင့် —
+
+| Baud Rate | `PC_DATA` 32 B | `MCU_DATA` 72 B | Sequential (104 B) | 5 ms ထဲ slack | 200 Hz အဖြေ |
+| --- | --- | --- | --- | --- | --- |
+| **115200** (လက်ရှိ) | 2.778 ms | **6.250 ms** | **9.028 ms** | **−4.028 ms** | **မဖြစ်နိုင်ပါ** — `MCU_DATA` တစ်ခုတည်းက 5 ms ထက်ကြာသည် |
+| **230400** (C++ support ရှိသည့် အမြင့်ဆုံး) | 1.389 ms | 3.125 ms | **4.514 ms** | **0.486 ms** | Theoretical အရ ဆံ့သော်လည်း **အလွန်တင်းကျပ်သည်** — controller update + OS/USB jitter အတွက် 0.486 ms သာ ကျန်သည် |
+| **460800** | 0.694 ms | 1.563 ms | 2.257 ms | **2.743 ms** | **လက်တွေ့အသုံးပြုနိုင်သော အနိမ့်ဆုံးအဆင့်** (C++ baud mapping ထပ်ထည့်ရမည်) |
+| **921600** | 0.347 ms | 0.781 ms | 1.129 ms | **3.871 ms** | **ပိုလုံခြုံသည်** — USB/USB-CDC နှင့် scheduler jitter ကို ခံနိုင်ရည်ပိုရှိသည် |
+
+- 200 Hz တွင် `MCU_DATA` အတွက် လိုအပ်သော အနိမ့်ဆုံး baud မှာ $72 \times 10 \times 200 = 144000$ bps ဖြစ်သဖြင့် 115200 မလုံလောက်ပါ။ နောက် standard baud က 230400 ဖြစ်သည်။
+- သို့သော် 230400 တွင် ROS loop က `read()` ပြီးမှ `write()` လုပ်သည့် sequential အခြေအနေအရ **wire time တစ်ခုတည်းက 4.514 ms** ယူသဖြင့် 5 ms ထဲမှာ controller များ၊ DDS/ROS overhead နှင့် scheduling အတွက် **0.486 ms** သာ ကျန်သည်။ လက်တွေ့တွင် ဤ budget သည် မလုံလောက်နိုင်ပါ။
+- `stm32_comms.hpp:16-34` ရဲ့ `convert_baud_rate()` သည် **230400 အထိသာ** ရှိပါသည်။ 460800 သို့မဟုတ် 921600 ကို xacro ထဲမှာ ရိုက်ထည့်လျှင် switch ထဲ မတွေ့ဘဲ error message ထုတ်ပြီး `BAUD_115200` သို့ fallback ဖြစ်သွားမည်ဖြစ်သဖြင့် C++ mapping ကိုပါ ထပ်ထည့်ရမည်။
+- Device က native USB CDC (`/dev/ROMVCP` ကဲ့သို့) ဖြစ်လျှင် host ဘက်က baud သည် virtual line coding သာဖြစ်နိုင်ပြီး အမှန်တကယ် throughput/latency ကို USB polling နှင့် firmware response time က ဆုံးဖြတ်မည်ဖြစ်သဖြင့် 200 Hz ကို လက်တွေ့တိုင်းတာစစ်ဆေးရမည်။
+
+### $\color{cyan}{\text{Firmware ဘက် ပြောင်းရမည့်အချက်များ}}$
+
+`main.c` မရှိသဖြင့် code patch မပေးနိုင်သော်လည်း 200 Hz အတွက် အောက်ပါအချက်များ လိုအပ်မည် —
+
+1. **Control loop / PID / encoder sampling** — Motor velocity loop ကို 200 Hz ($T_s=5$ ms) ဖြင့် run ရမည်။ Communication transmit ကိုသာ 200 Hz ပြောင်းပြီး control loop က 100 Hz ထဲမှာ ကျန်နေလျှင် ROS က 200 Hz ဖြင့် state ဖတ်နေသော်လည်း **အမှန်တကယ် control update က 100 Hz ဖြစ်နေမည်**။
+2. **TIM9 ISR / transmit cadence** — 100 Hz (10 ms) မှ 200 Hz (5 ms) သို့ ပြောင်းရမည်။
+3. **PC-data timeout counter** — 2 s timeout ကို 200 Hz tick ဖြင့် တွက်လျှင် **400 ticks** ဖြစ်ရမည် (100 Hz က 200 ticks ဖြစ်ခဲ့သည်)။ 200 ticks ထားခဲ့လျှင် timeout က 1 s သို့ လျော့သွားမည်။
+4. **UART/USB link** — Firmware နှင့် host နှစ်ဖက်လုံး baud ကို ကိုက်အောင် ပြောင်းရမည်။ 200 Hz အတွက် 115200 မလုံလောက်ပါ။ 460800/921600 ကို အသုံးပြုမည်ဆိုလျှင် firmware UART clock/prescaler နှင့် PC C++ mapping နှစ်ခုလုံး ပံ့ပိုးရမည်။
+5. **Buffer / DMA** — 200 Hz frame များကို မလွတ်အောင် transmit/receive buffer နှင့် parsing အချိန်ကို စစ်ဆေးရမည်။
+6. **Verification** — Logic analyzer/serial log ဖြင့် frame အကြား interval သည် 5 ms နှင့် jitter ဘယ်လောက်ရှိသည်၊ frame drop ရှိမရှိ တိုင်းတာရမည်။
+
+### $\color{cyan}{\text{Controller Manager ကို 200 Hz ပြောင်းခြင်း}}$
+
+Firmware နှင့် link က 200 Hz အသင့်ဖြစ်ပြီးမှသာ `diffbot_controllers.yaml` ထဲက `controller_manager.update_rate` ကို 200 Hz သို့ ပြောင်းသင့်ပါသည်။ ထိုအခါ —
+
+| Parameter | လက်ရှိ | 200 Hz အတွက် အကြံပြုချက် | မှတ်ချက် |
+| --- | --- | --- | --- |
+| `controller_manager.update_rate` | 10 Hz | **200 Hz** | Firmware/link 200 Hz ဖြစ်ပြီးမှသာ ပြောင်းပါ |
+| `loop_rate` (xacro) | 10 | 200 (consistency အတွက်) | C++ က အသုံးမပြုပါ — ဒီတန်ဖိုးတစ်ခုတည်း ပြောင်းလျှင် မထိရောက်ပါ |
+| `baud_rate` (xacro) | 115200 | **460800 သို့မဟုတ် 921600** | C++ `convert_baud_rate()` mapping ထပ်ထည့်ရမည်; 230400 က theoretical သာ ဖြစ်သည် |
+| `timeout_ms` (xacro) | 1000 ms | **5–20 ms** (data read အတွက်) | 1000 ms သည် 200 Hz တွင် cycle **200 ခု** လွတ်နိုင်သည်။ Handshake အတွက် timeout သီးခြား ထားလျှင် ပိုကောင်းသည် |
+| `cmd_vel_timeout` | 0.5 s | 0.5 s ထားနိုင်သည် | 200 Hz တွင် cycle 100 ခုနှင့် ညီသည်; wall-clock timeout ဖြစ်သဖြင့် အလိုအလျောက် မပြောင်းလဲပါ |
+| `diffbot_base_controller.publish_rate` | 10.0 Hz | 20–50 Hz သို့မဟုတ် လိုအပ်လျှင် 200 Hz | Controller update 200 Hz ဖြစ်သော်လည်း odom/TF publish ကို သီးခြား ရွေးနိုင်သည်။ 200 Hz လုပ်လျှင် DDS/TF load တိုးမည် |
+| `gpio_controller` publish | 200 Hz (inherited) | Load များလျှင် decimate လုပ်ပါ | Topic 20 ခု × 200 Hz = **4000 messages/s**; LED/sensor status များအတွက် 10–50 Hz လုံလောက်နိုင်သည် |
+| `stm32_comms.hpp` frame handling | frame 1 ခု/read, rx buffer 4 frames | Latest frame ကိုသာ ယူပြီး stale frame ဖယ်ရှားပါ | 200 Hz တွင် 4 frames = 20 ms stale data ဖြစ်နိုင်သည် |
+
+**အရေးကြီး —** `controller_manager.update_rate: 200` လုပ်လျှင် `joint_state_broadcaster`၊ `diffbot_base_controller` နှင့် `gpio_controller` အားလုံး 200 Hz update ဖြစ်မည်။ ထို 5 ms period ထဲမှာ `hardware read()` + controller အားလုံး၏ `update()` + `hardware write()` အားလုံး ဆံ့ရမည်။ ထို့ကြောင့် 460800/921600 link မရှိဘဲ 200 Hz သို့ မတင်သင့်ပါ။
+
+### $\color{cyan}{\text{PC နှင့် ROS 2 စနစ် လိုက်နိုင်မလား?}}$
+
+**အဖြေ —** ခေတ်မီ PC တစ်လုံးအတွက် controller တွက်ချက်မှုများသည် သေးငယ်သဖြင့် CPU အရ **လိုက်နိုင်နိုင်ပါသည်**။ သို့သော် 200 Hz သည် 5 ms deadline ဖြစ်သဖြင့် **လက်တွေ့ timing guarantee မရှိပါ**။ အဓိက စိန်ခေါ်မှုများမှာ —
+
+- **Serial wire budget** — 230400 တွင် sequential 4.514 ms ဖြစ်ပြီး controller/DDS/OS အတွက် 0.486 ms သာကျန်သဖြင့် လက်တွေ့မဖြစ်နိုင်သလောက် တင်းကျပ်သည်။ 460800+ လိုအပ်သည်။
+- **USB-CDC / driver latency** — USB polling နှင့် serial driver latency/jitter သည် 5 ms budget ထဲမှာ သိသာစွာ ဝင်လာနိုင်သည်။
+- **Linux non-real-time scheduling** — သာမန် Linux scheduler သည် 5 ms period ကို ပျမ်းမျှအားဖြင့် လုပ်နိုင်သော်လည်း background process၊ TUI/RViz၊ USB interrupt စသည်တို့ကြောင့် occasional overrun ဖြစ်နိုင်သည်။ လိုအပ်လျှင် PREEMPT_RT kernel၊ CPU affinity/isolated core နှင့် real-time priority စသည့် tuning လိုအပ်နိုင်သည်။
+- **DDS / topic load** — 200 Hz တွင် `/joint_states` 200 msg/s၊ GPIO status 4000 msg/s၊ odom/TF ကို 200 Hz လုပ်လျှင် နောက်ထပ် 400 msg/s ခန့် ထပ်တိုးမည်။ TUI က 20 status topics + odom + joint states ကို subscribe လုပ်ထားသဖြင့် callback queue မစုပုံအောင် စစ်ဆေးရမည်။
+- **Timeout** — `timeout_ms = 1000` ဖြင့် frame တစ်ခု မလာလျှင် 1 s (cycle 200 ခု) block ဖြစ်နိုင်သဖြင့် 200 Hz အတွက် မသင့်တော်ပါ။ 5–20 ms သို့ လျှော့ရမည်။
+- **Stale frame** — MCU က 200 Hz ပို့ပြီး ROS က 10 Hz ဖတ်နေဆဲ သို့မဟုတ် ROS က 200 Hz ဖြစ်သော်လည်း cycle slip ဖြစ်လျှင် buffer ထဲမှာ frame စုပုံမည်။ `rx_buffer_` အများဆုံး 4 frames (288 B) ဖြစ်သဖြင့် 200 Hz တွင် 20 ms အထိ stale ဖြစ်နိုင်သည်။ Latest frame ကိုသာ ယူသည့် logic လိုအပ်သည်။
+
+### $\color{cyan}{\text{အကြံပြုသော လုပ်ဆောင်မှုအစီအစဉ်}}$
+
+1. **Firmware ကို 200 Hz အရင်ပြောင်းပါ** — control loop/PID၊ TIM9 transmit နှင့် timeout counter (400 ticks) အားလုံး 200 Hz ဖြစ်ကြောင်း အတည်ပြုပါ။ Firmware source မရှိလျှင် firmware engineer နှင့် တွဲလုပ်ရမည်။
+2. **Link ကို မြှင့်ပါ** — 200 Hz အတွက် အနည်းဆုံး 460800 baud (ဖြစ်နိုင်လျှင် 921600) ကို အကြံပြုသည်။ `stm32_comms.hpp` တွင် baud mapping ထပ်ထည့်ပြီး xacro ရဲ့ `baud_rate` နှင့် firmware ကို တူညီအောင် ပြောင်းပါ။ USB CDC ဖြစ်လျှင် baud သာမက actual latency ကိုပါ တိုင်းတာပါ။
+3. **ROS config ကို ပြောင်းပါ** — `update_rate: 200`၊ `loop_rate: 200`၊ `timeout_ms: 5–20`၊ `publish_rate` ကို လိုအပ်သည့်အတိုင်း (20–50 Hz သို့မဟုတ် 200 Hz) သတ်မှတ်ပါ။ `cmd_vel_timeout: 0.5` ကို ဆက်ထားနိုင်သည်။
+4. **GPIO load ကို လျှော့ပါ** — `gpio_controller` က status 20 ခုကို 200 Hz နှင့် publish မလုပ်ဘဲ 10–50 Hz သို့ decimate လုပ်ခြင်းဖြင့် DDS load ကို သိသိသာသာ လျှော့နိုင်သည်။
+5. **Stale frame ကို ဖယ်ရှားပါ** — `read_values()` တွင် latest complete frame ကိုသာ ယူပြီး ကျန် frames ကို drop/flush လုပ်ပါ။
+6. **တိုင်းတာစစ်ဆေးပါ** — `ros2 topic hz` ဖြင့် `/joint_states` နှင့် status topics အမှန်တကယ် 200 Hz ရသလား၊ controller_manager overrun/missed update warning ရှိသလား၊ CPU load နှင့် serial frame drop/jitter ဘယ်လောက်ရှိသလဲ စစ်ဆေးပါ။ လိုအပ်လျှင် RT scheduling/CPU isolation သုံးပါ။
+
+
+<span style="color: #0f4c81;"><strong>အခြားရွေးချယ်စရာ (များသောအားဖြင့် ပိုကောင်းသော ဗိသုကာ)</strong> — Motor velocity inner loop ကို STM32 ပေါ်တွင် 200 Hz–1 kHz ဖြင့် run ပြီး ROS 2 <code>controller_manager</code> ကို 50–100 Hz (သို့မဟုတ် 200 Hz လိုအပ်မှသာ) ထားနိုင်သည်။ Readme 01 ရဲ့ Multi-rate Control Architecture အရ Navigation 5–20 Hz၊ Motion 20–100 Hz၊ Motor 100–1000 Hz ဖြစ်သဖြင့် ROS ကို 200 Hz မဖြစ်မနေ မလိုအပ်ပါ။ သို့သော် 200 Hz ကို ရွေးလျှင် firmware + link + ROS loop အားလုံး တစ်ပြိုင်နက် 200 Hz ဖြစ်ရမည်ဖြစ်ပြီး 460800+ link နှင့် timing tuning လိုအပ်မည်။</span>
+
+
+---

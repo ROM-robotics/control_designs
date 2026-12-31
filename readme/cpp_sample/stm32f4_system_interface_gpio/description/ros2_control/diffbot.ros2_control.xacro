@@ -8,20 +8,11 @@
         <plugin>stm32f4_system_interface_gpio/ROMDynamicsStm32Hardware</plugin>
         <param name="left_wheel_name">left_wheel_joint</param>
         <param name="right_wheel_name">right_wheel_joint</param>
-        <param name="loop_rate">10</param>
         <param name="device">/dev/ROBOTCOM</param>
-        <!-- <param name="device">/dev/ttyUSB0</param> -->
-        <!-- <param name="device">/dev/ttyACM0</param> -->
-        <param name="baud_rate">115200</param>
-        <param name="timeout_ms">1000</param>
+        <param name="baud_rate">460800</param>
+        <param name="timeout_ms">3</param>
+        <param name="handshake_timeout_ms">1000</param>
         <param name="enc_counts_per_rev">4096</param>
-        <param name="pid_p">20</param>
-        <param name="pid_d">12</param>
-        <param name="pid_i">0</param>
-        <param name="pid_o">50</param>
-
-        <param name="led_max_volt">5</param>
-        <param name="led_min_volt">0</param>
       </hardware>
       <joint name="${prefix}left_wheel_joint">
         <command_interface name="velocity"/>
@@ -50,9 +41,61 @@
         <command_interface name="digital_command"/>
         <state_interface   name="digital_status"/>
       </gpio>
-      <gpio name="estop1">
+      <gpio name="gpio1">
         <command_interface name="digital_command"/>
         <state_interface   name="digital_status"/>
+      </gpio>
+      <gpio name="gpio2">
+        <command_interface name="digital_command"/>
+        <state_interface   name="digital_status"/>
+      </gpio>
+      <gpio name="gpio3">
+        <command_interface name="digital_command"/>
+        <state_interface   name="digital_status"/>
+      </gpio>
+      <gpio name="gpio4">
+        <command_interface name="digital_command"/>
+        <state_interface   name="digital_status"/>
+      </gpio>
+      <gpio name="adc1">
+        <command_interface name="digital_command"/>
+        <state_interface   name="digital_status"/>
+      </gpio>
+      <gpio name="adc2">
+        <command_interface name="digital_command"/>
+        <state_interface   name="digital_status"/>
+      </gpio>
+      <gpio name="estop">
+        <command_interface name="digital_command"/>
+        <state_interface   name="digital_status"/>
+      </gpio>
+      <gpio name="shutdown">
+        <command_interface name="digital_command"/>
+        <state_interface   name="digital_status"/>
+      </gpio>
+      <gpio name="bump">
+        <state_interface name="digital_status"/>
+      </gpio>
+      <gpio name="temperature">
+        <state_interface name="digital_status"/>
+      </gpio>
+      <gpio name="volt">
+        <state_interface name="digital_status"/>
+      </gpio>
+      <gpio name="ampere">
+        <state_interface name="digital_status"/>
+      </gpio>
+      <gpio name="cliff">
+        <state_interface name="digital_status"/>
+      </gpio>
+      <gpio name="ir">
+        <state_interface name="digital_status"/>
+      </gpio>
+      <gpio name="yaw_velocity">
+        <state_interface name="digital_status"/>
+      </gpio>
+      <gpio name="yaw_heading">
+        <state_interface name="digital_status"/>
       </gpio>
       <!-- ROM DYNAMICS ADD -->
     </ros2_control>

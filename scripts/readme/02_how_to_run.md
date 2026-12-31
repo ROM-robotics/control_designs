@@ -9,11 +9,15 @@
 cd /home/mr_robot/Desktop/control_designs
 source scripts/.venv/bin/activate
 export PYTHONPATH=""
-python3 scripts/01_bw_frequency_to_sampling_frequency.py
+python3 scripts/control_designer_app.py
 deactivate
 ```
 
 ဒီ script က output file မထုတ်လုပ်တဲ့အတွက် `clear_outputs_directory` အဆင့် မလိုအပ်ပါ။ GUI မဟုတ်တဲ့ CLI mode သို့မဟုတ် test mode လက်ရှိမရှိပါ။
+
+## $\color{red}{\text{Desktop Icon ဖြင့် ဖွင့်ခြင်း}}$
+
+Desktop ပေါ်ရှိ `Control Designer` icon ကို double-click လုပ်ပြီး app ကို ဖွင့်နိုင်ပါတယ်။ Launcher ဖိုင်မှာ `~/Desktop/control_designer_app.desktop` ဖြစ်ပြီး icon အတွက် `images/icon.jpeg` ကို အသုံးပြုထားပါတယ်။ App ရဲ့ window title bar icon မှာလည်း ထို icon ကို တင်ထားပါတယ်။
 
 ## $\color{red}{\text{App အသုံးပြုပုံ}}$
 

@@ -42,10 +42,10 @@ ROMDynamicsStm32Hardware::on_init(const hardware_interface::HardwareInfo & info)
   }
   cfg_.left_wheel_name = info_.hardware_parameters["left_wheel_name"];
   cfg_.right_wheel_name = info_.hardware_parameters["right_wheel_name"];
-  cfg_.loop_rate = std::stof(info_.hardware_parameters["loop_rate"]);
   cfg_.device = info_.hardware_parameters["device"];
   cfg_.baud_rate = std::stoi(info_.hardware_parameters["baud_rate"]);
-  cfg_.timeout_ms = std::stof(info_.hardware_parameters["timeout_ms"]);
+  cfg_.timeout_ms = std::stoi(info_.hardware_parameters["timeout_ms"]);
+  cfg_.handshake_timeout_ms = std::stoi(info_.hardware_parameters["handshake_timeout_ms"]);
   cfg_.enc_counts_per_rev = std::stoi(info_.hardware_parameters["enc_counts_per_rev"]);
 
   #ifndef PRODUCTION
@@ -153,7 +153,8 @@ ROMDynamicsStm32Hardware::on_configure(const rclcpp_lifecycle::State & /*previou
     {
       comms_.disconnect();
     }
-    comms_.connect(cfg_.device, cfg_.baud_rate, cfg_.timeout_ms);
+    comms_.connect(
+      cfg_.device, cfg_.baud_rate, cfg_.timeout_ms, cfg_.handshake_timeout_ms);
   }
   catch (const std::exception &e)
   {

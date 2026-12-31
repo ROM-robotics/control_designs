@@ -4,7 +4,7 @@
 
 ## $\color{red}{\text{လက်ရှိ Module ဖွဲ့စည်းပုံ}}$
 
-`scripts/01_bw_frequency_to_sampling_frequency.py` က entry point အနေနဲ့သာ ကျန်ရှိပြီး app code အားလုံးကို `scripts/bw_frequency_app/` package ထဲမှာ ခွဲထားပါတယ်။
+`scripts/control_designer_app.py` က entry point အနေနဲ့သာ ကျန်ရှိပြီး app code အားလုံးကို `scripts/bw_frequency_app/` package ထဲမှာ ခွဲထားပါတယ်။
 
 - `core/frequency_math.py` — first-order motor bandwidth, sampling range, debug frequency target နဲ့ period တွက်ချက်မှု များ
 - `core/tau_input.py` — `τ` input ကို parse လုပ်ခြင်းနဲ့ validation
@@ -46,7 +46,7 @@
 
 ## $\color{red}{\text{စမ်းသပ်ထားချက်များ}}$
 
-- `scripts/.venv/bin/python scripts/01_bw_frequency_to_sampling_frequency.py` ကို run ပြီး error မရှိဘဲ full screen ပွင့်ခြင်း
+- `scripts/.venv/bin/python scripts/control_designer_app.py` ကို run ပြီး error မရှိဘဲ full screen ပွင့်ခြင်း
 - App ဖွင့်ပြီး `τ` entry ကို အလိုအလျောက် focus ရခြင်းနဲ့ `12.5` စာရိုက်လို့ရခြင်း
 - Input box ပေါ်နှိပ်လျှင် entry focus ပြန်ရခြင်း၊ မမှန်တဲ့ input ထည့်လျှင် result ပြန် reset ဖြစ်ခြင်း
 - Resize လုပ်ပြီးနောက် focus, cursor value နဲ့ active tab ထိန်းထားခြင်း

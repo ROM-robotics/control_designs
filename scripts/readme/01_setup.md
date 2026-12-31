@@ -1,6 +1,6 @@
 # $\color{#00c853}{\text{Setup လုပ်နည်း}}$
 
-ဒီစာတမ်းက `scripts/01_bw_frequency_to_sampling_frequency.py` နဲ့ `scripts/bw_frequency_app/` package ကို run ဖို့ လိုအပ်တဲ့ environment ကို တည်ဆောက်ခြင်းနဲ့ စစ်ဆေးခြင်းကို ရှင်းပြထားပါတယ်။
+ဒီစာတမ်းက `scripts/control_designer_app.py` နဲ့ `scripts/bw_frequency_app/` package ကို run ဖို့ လိုအပ်တဲ့ environment ကို တည်ဆောက်ခြင်းနဲ့ စစ်ဆေးခြင်းကို ရှင်းပြထားပါတယ်။
 
 ## $\color{red}{\text{လိုအပ်သော System Packages}}$
 

@@ -6,6 +6,8 @@ from pathlib import Path
 from typing import Optional, Sequence
 
 SCRIPT_DIRECTORY = Path(__file__).resolve().parents[2]
+REPOSITORY_ROOT = SCRIPT_DIRECTORY.parent
+APP_ICON_PATH = REPOSITORY_ROOT / "images" / "icon.jpeg"
 BUNDLED_MYANMAR_FONT_PATH = (
     SCRIPT_DIRECTORY / "assets" / "fonts" / "NotoSansMyanmar-Variable.ttf"
 )

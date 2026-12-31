@@ -2,9 +2,41 @@
 
 from __future__ import annotations
 
+from typing import Optional
+
 import tkinter as tk
+from PIL import Image, ImageTk
 
 from bw_frequency_app.config.color_profile_5 import COLOR_PROFILE_5
+from bw_frequency_app.rendering.asset_paths import APP_ICON_PATH
+
+APP_ICON_MAX_SIZE_PX = 256
+
+
+def load_app_icon_photo(
+    max_size_px: int = APP_ICON_MAX_SIZE_PX,
+) -> Optional[ImageTk.PhotoImage]:
+    if not APP_ICON_PATH.exists():
+        return None
+    try:
+        with Image.open(APP_ICON_PATH) as source_image:
+            icon_image = source_image.convert("RGBA")
+    except OSError:
+        return None
+    icon_image.thumbnail((max_size_px, max_size_px), Image.Resampling.LANCZOS)
+    return ImageTk.PhotoImage(icon_image)
+
+
+def apply_main_window_icon(root_window: tk.Tk) -> None:
+    icon_photo = load_app_icon_photo()
+    if icon_photo is None:
+        return
+    root_window.app_icon_photo = icon_photo
+    try:
+        root_window.iconphoto(True, icon_photo)
+    except tk.TclError:
+        pass
+
 
 def center_window_on_screen(window: tk.Misc, width: int, height: int) -> None:
     screen_width = window.winfo_screenwidth()
@@ -57,4 +89,5 @@ def configure_main_window(root_window: tk.Tk) -> None:
     minimum_height = min(580, screen_height)
     root_window.minsize(minimum_width, minimum_height)
     root_window.geometry(f"{screen_width}x{screen_height}+0+0")
+    apply_main_window_icon(root_window)
     set_window_fullscreen_state(root_window, True)

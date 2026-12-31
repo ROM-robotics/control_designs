@@ -67,6 +67,19 @@ def generate_launch_description():
         arguments=["diffbot_base_controller", "--controller-manager", "/controller_manager"],
     )
 
+    joint_state_throttle_node = Node(
+        package="topic_tools",
+        executable="throttle",
+        name="joint_state_throttle",
+        arguments=[
+            "messages",
+            "/joint_state_broadcaster/joint_states",
+            "50.0",
+            "/joint_states",
+        ],
+        output="log",
+    )
+
     # Delay rviz start after `joint_state_broadcaster`
     delay_rviz_after_joint_state_broadcaster_spawner = RegisterEventHandler(
         event_handler=OnProcessExit(
@@ -87,6 +100,7 @@ def generate_launch_description():
         control_node,
         robot_state_pub_node,
         joint_state_broadcaster_spawner,
+        joint_state_throttle_node,
         #delay_rviz_after_joint_state_broadcaster_spawner,
         delay_diffbot_base_controller_spawner_after_joint_state_broadcaster_spawner,
         #delay_gpio_after_diffbot_base_controller_spawner,

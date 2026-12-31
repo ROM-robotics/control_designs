@@ -38,6 +38,12 @@ public:
 private:
   std::vector<std::string> inputs_;
   std::vector<std::string> outputs_;
+  double slow_status_publish_rate_hz_ = 1.0;
+  double safety_status_publish_rate_hz_ = 10.0;
+  double yaw_status_publish_rate_hz_ = 100.0;
+  double slow_status_last_publish_seconds_ = -1.0;
+  double safety_status_last_publish_seconds_ = -1.0;
+  double yaw_status_last_publish_seconds_ = -1.0;
 
 protected:
   void initMsgs();

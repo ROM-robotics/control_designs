@@ -8,17 +8,17 @@
 
 ```mermaid
 graph TB
-    subgraph "Controller Manager (10 Hz)"
-        JSB["joint_state_broadcaster"]
-        DDC["diffbot_base_controller\n(DiffDriveController)"]
-        GC["gpio_controller\n(GPIOController)"]
+    subgraph "Controller Manager (200 Hz)"
+        JSB["joint_state_broadcaster\n→ topic_tools throttle 50 Hz"]
+        DDC["diffbot_base_controller\npublish_rate 50 Hz"]
+        GC["gpio_controller\nslow 1 Hz / safety 10 Hz / yaw 100 Hz"]
     end
 
     subgraph "Hardware Interface"
         HW["ROMDynamicsStm32Hardware\n(SystemInterface)"]
     end
 
-    MCU["STM32F4 MCU\n/dev/ttyACM0 @ 115200"]
+    MCU["STM32F4 MCU\n/dev/ROBOTCOM @ 460800"]
 
     JSB --- HW
     DDC --- HW
@@ -52,15 +52,16 @@ graph LR
     end
 
     subgraph "Published Topics"
-        JS["/joint_states\nJointState"]
-        ODOM["/diffbot_base_controller/odom\nOdometry"]
-        TF["/tf\nTFMessage"]
-        LS["/gpio_controller/led*/status\nFloat32 ×4"]
-        GS["/gpio_controller/gpio*/status\nFloat32 ×4"]
-        AS["/gpio_controller/adc*/status\nFloat32 ×2"]
-        SS["/gpio_controller/estop,shutdown/status\nFloat32 ×2"]
-        SNS["/gpio_controller/bump,temp,volt,\namp,cliff,ir/status\nFloat32 ×6"]
-        IS["/gpio_controller/yaw_vel,yaw_hdg/status\nFloat32 ×2"]
+        JS["/joint_states\nJointState · 50 Hz"]
+        ODOM["/diffbot_base_controller/odom\nOdometry · 50 Hz"]
+        TF["/tf\nTFMessage · 50 Hz"]
+        LS["/gpio_controller/led*/status\nFloat32 ×4 · 1 Hz"]
+        GS["/gpio_controller/gpio*/status\nFloat32 ×4 · 1 Hz"]
+        AS["/gpio_controller/adc*/status\nFloat32 ×2 · 1 Hz"]
+        SS["/gpio_controller/estop,shutdown/status\nFloat32 ×2 · 10 Hz"]
+        SNS["temperature, volt, ampere\nFloat32 ×3 · 1 Hz"]
+        SAF["bump, cliff, ir\nFloat32 ×3 · 10 Hz"]
+        IS["/gpio_controller/yaw_vel,yaw_hdg/status\nFloat32 ×2 · 100 Hz"]
     end
 
     subgraph "Subscribed Topics"
@@ -86,6 +87,7 @@ graph LR
     GC --> AS
     GC --> SS
     GC --> SNS
+    GC --> SAF
     GC --> IS
 
     LC --> GC --> WRITE
@@ -108,6 +110,7 @@ graph LR
     style AS fill:#FFF9C4,stroke:#F57F17,color:#000
     style SS fill:#FFF9C4,stroke:#F57F17,color:#000
     style SNS fill:#FFF9C4,stroke:#F57F17,color:#000
+    style SAF fill:#FFF9C4,stroke:#F57F17,color:#000
     style IS fill:#FFF9C4,stroke:#F57F17,color:#000
     style LC fill:#FFCCBC,stroke:#BF360C,color:#000
     style GCC fill:#FFCCBC,stroke:#BF360C,color:#000
@@ -117,7 +120,7 @@ graph LR
 
 ---
 
-## Read/Write Cycle (10 Hz)
+## Read/Write Cycle (200 Hz)
 
 ```mermaid
 sequenceDiagram
@@ -127,17 +130,17 @@ sequenceDiagram
     participant DDC as DiffDrive Controller
     participant GC as GPIO Controller
 
-    loop Every 100ms
-        CM->>HW: read()
-        HW->>MCU: Serial ReadLine
+    loop Every 5ms (200 Hz)
+        CM->>HW: read() (timeout_ms = 3 ms)
+        HW->>MCU: Serial ReadByte frame
         MCU-->>HW: 25 tokens (rpm, enc, gpio, sensors, checksum)
         HW->>HW: Verify checksum + update wheel pos/vel + gpio_states[0..19]
 
         CM->>DDC: update()
-        DDC-->>DDC: Publish /odom, /tf
+        DDC-->>DDC: Publish /odom, /tf @ 50 Hz
 
         CM->>GC: update()
-        GC-->>GC: Publish 20× status topics
+        GC-->>GC: Publish slow 13 @ 1 Hz, safety 5 @ 10 Hz, yaw 2 @ 100 Hz
         GC-->>GC: Read 12× command subscriptions
 
         CM->>HW: write()
@@ -303,12 +306,12 @@ graph TB
         APP["Mobile App\n/ Teleop"]
     end
 
-    DDC -- "/odom" --> NAV
-    DDC -- "/odom" --> TUI
-    DDC -- "/tf" --> NAV
-    JSB -- "/joint_states" --> TUI
-    GC -- "20× status" --> TUI
-    APP -- "/cmd_vel" --> DDC
+    DDC -- "/odom · 50 Hz" --> NAV
+    DDC -- "/odom · 50 Hz" --> TUI
+    DDC -- "/tf · 50 Hz" --> NAV
+    JSB -- "/joint_states · 50 Hz" --> TUI
+    GC -- "slow 1 Hz / safety 10 Hz / yaw 100 Hz" --> TUI
+    APP -- "/cmd_vel · 50 Hz" --> DDC
     APP -- "led/gpio\ncommand" --> GC
 
     style DDC fill:#BBDEFB,stroke:#1565C0,color:#000
