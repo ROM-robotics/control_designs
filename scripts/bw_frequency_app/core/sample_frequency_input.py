@@ -13,7 +13,7 @@ def parse_sample_frequency_hz_input(raw_text: str) -> float:
         sample_frequency_hz = float(cleaned_text)
     except ValueError as parse_error:
         raise ValueError(
-            "Sample frequency ကို နံပါတ်ဖြင့်သာ ထည့်ပါ (ဥပမာ 200)။"
+            "Sample frequency ကို နံပါတ်ဖြင့်သာ ထည့်ပါ (ဥပမာ 100)။"
         ) from parse_error
     validate_positive_sample_frequency(sample_frequency_hz)
     return sample_frequency_hz

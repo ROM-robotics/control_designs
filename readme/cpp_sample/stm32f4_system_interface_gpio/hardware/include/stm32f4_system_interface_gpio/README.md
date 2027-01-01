@@ -28,9 +28,9 @@ sequenceDiagram
     end
 
     Note over PC,STM32: Normal Operation
-    loop 200Hz
-        STM32->>PC: 25-token data
-        PC->>STM32: 15-token command
+    loop 100Hz
+        STM32->>PC: MCU_DATA 72 B (binary + checksum)
+        PC->>STM32: PC_DATA 32 B (binary + checksum)
     end
 
     Note over PC,STM32: on_deactivate()

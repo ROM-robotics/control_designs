@@ -48,9 +48,10 @@ controller_interface::CallbackReturn GPIOController::on_init()
   {
     auto_declare<std::vector<std::string>>("inputs", std::vector<std::string>()); // ?
     auto_declare<std::vector<std::string>>("outputs", std::vector<std::string>());
-    auto_declare<double>("slow_status_publish_rate_hz", 1.0);
+    auto_declare<double>("io_status_publish_rate_hz", 1.0);
+    auto_declare<double>("power_status_publish_rate_hz", 1.0);
     auto_declare<double>("safety_status_publish_rate_hz", 10.0);
-    auto_declare<double>("yaw_status_publish_rate_hz", 100.0);
+    auto_declare<double>("imu_status_publish_rate_hz", 100.0);
   }
   catch (const std::exception & e)
   {
@@ -88,17 +89,19 @@ controller_interface::return_type GPIOController::update(
   const rclcpp::Time & time, const rclcpp::Duration & /*period*/)
 { 
   const double now_seconds = time.seconds();
-  const bool publish_slow_status = is_periodic_publish_due(
-    now_seconds, slow_status_publish_rate_hz_, slow_status_last_publish_seconds_);
+  const bool publish_io_status = is_periodic_publish_due(
+    now_seconds, io_status_publish_rate_hz_, io_status_last_publish_seconds_);
+  const bool publish_power_status = is_periodic_publish_due(
+    now_seconds, power_status_publish_rate_hz_, power_status_last_publish_seconds_);
   const bool publish_safety_status = is_periodic_publish_due(
     now_seconds, safety_status_publish_rate_hz_, safety_status_last_publish_seconds_);
-  const bool publish_yaw_status = is_periodic_publish_due(
-    now_seconds, yaw_status_publish_rate_hz_, yaw_status_last_publish_seconds_);
+  const bool publish_imu_status = is_periodic_publish_due(
+    now_seconds, imu_status_publish_rate_hz_, imu_status_last_publish_seconds_);
 
   RCLCPP_DEBUG(get_node()->get_logger(), "%s: (%f)", state_interfaces_[0].get_name().c_str(), state_interfaces_[0].get_value());
   
 
-  if (publish_slow_status) {
+  if (publish_io_status) {
     gpio_msg0_.data = static_cast<float>(state_interfaces_[0].get_value());
     gpio_publisher0_->publish(gpio_msg0_);
 
@@ -152,7 +155,7 @@ controller_interface::return_type GPIOController::update(
     gpio_publisher17_->publish(gpio_msg17_);
   }
 
-  if (publish_slow_status) {
+  if (publish_power_status) {
     gpio_msg13_.data = static_cast<float>(state_interfaces_[13].get_value());
     gpio_publisher13_->publish(gpio_msg13_);
 
@@ -163,7 +166,7 @@ controller_interface::return_type GPIOController::update(
     gpio_publisher15_->publish(gpio_msg15_);
   }
 
-  if (publish_yaw_status) {
+  if (publish_imu_status) {
     gpio_msg18_.data = static_cast<float>(state_interfaces_[18].get_value());
     gpio_publisher18_->publish(gpio_msg18_);
 
@@ -230,17 +233,20 @@ controller_interface::CallbackReturn GPIOController::on_configure(
     outputs_ = get_node()->get_parameter("outputs").as_string_array();
     if (
       !load_positive_rate_parameter(
-        *get_node(), "slow_status_publish_rate_hz", slow_status_publish_rate_hz_) ||
+        *get_node(), "io_status_publish_rate_hz", io_status_publish_rate_hz_) ||
+      !load_positive_rate_parameter(
+        *get_node(), "power_status_publish_rate_hz", power_status_publish_rate_hz_) ||
       !load_positive_rate_parameter(
         *get_node(), "safety_status_publish_rate_hz", safety_status_publish_rate_hz_) ||
       !load_positive_rate_parameter(
-        *get_node(), "yaw_status_publish_rate_hz", yaw_status_publish_rate_hz_))
+        *get_node(), "imu_status_publish_rate_hz", imu_status_publish_rate_hz_))
     {
       return LifecycleNodeInterface::CallbackReturn::ERROR;
     }
-    slow_status_last_publish_seconds_ = -1.0;
+    io_status_last_publish_seconds_ = -1.0;
+    power_status_last_publish_seconds_ = -1.0;
     safety_status_last_publish_seconds_ = -1.0;
-    yaw_status_last_publish_seconds_ = -1.0;
+    imu_status_last_publish_seconds_ = -1.0;
 
     initMsgs();
 
@@ -383,9 +389,10 @@ void GPIOController::initMsgs()
 controller_interface::CallbackReturn GPIOController::on_activate(
   const rclcpp_lifecycle::State & /*previous_state*/)
 { // Edited
-  slow_status_last_publish_seconds_ = -1.0;
+  io_status_last_publish_seconds_ = -1.0;
+  power_status_last_publish_seconds_ = -1.0;
   safety_status_last_publish_seconds_ = -1.0;
-  yaw_status_last_publish_seconds_ = -1.0;
+  imu_status_last_publish_seconds_ = -1.0;
   return LifecycleNodeInterface::CallbackReturn::SUCCESS;
 }
 

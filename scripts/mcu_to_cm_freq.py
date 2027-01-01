@@ -18,7 +18,7 @@ BITS_PER_BYTE_8N1 = 10
 PC_DATA_BYTES = 32
 MCU_DATA_BYTES = 72
 SEQUENTIAL_BYTES = PC_DATA_BYTES + MCU_DATA_BYTES
-DEFAULT_MCU_HZ = 200.0
+DEFAULT_MCU_HZ = 100.0
 DEFAULT_OVERHEAD_MS = 1.0
 DEFAULT_RESERVE_RATIO = 0.20
 CURRENT_CPP_MAX_BAUD = 921600
@@ -28,9 +28,10 @@ DEFAULT_JOINT_STATE_BROADCASTER_HZ = 50.0
 DEFAULT_DIFFBOT_PUBLISH_RATE_HZ = 50.0
 DEFAULT_CMD_VEL_HZ = 50.0
 DEFAULT_CMD_VEL_TIMEOUT_S = 0.5
-DEFAULT_GPIO_SLOW_STATUS_HZ = 1.0
+DEFAULT_GPIO_IO_STATUS_HZ = 1.0
+DEFAULT_GPIO_POWER_STATUS_HZ = 1.0
 DEFAULT_GPIO_SAFETY_STATUS_HZ = 10.0
-DEFAULT_GPIO_YAW_STATUS_HZ = 100.0
+DEFAULT_GPIO_IMU_STATUS_HZ = 100.0
 DATA_TIMEOUT_MIN_MS = 3.0
 DATA_TIMEOUT_MAX_MS = 5.0
 HANDSHAKE_ACK_TIMEOUT_MS = 1000.0
@@ -419,19 +420,24 @@ def build_child_frequency_recommendations(
             DEFAULT_CMD_VEL_HZ,
         ),
         (
-            "gpio_controller slow status",
-            "led1-4, gpio1-4, adc1-2, temperature, volt, ampere (13 topics)",
-            DEFAULT_GPIO_SLOW_STATUS_HZ,
+            "gpio_controller IO status",
+            "led1-4, gpio1-4, adc1-2 (10 topics)",
+            DEFAULT_GPIO_IO_STATUS_HZ,
+        ),
+        (
+            "gpio_controller power status",
+            "temperature, volt, ampere (3 topics)",
+            DEFAULT_GPIO_POWER_STATUS_HZ,
         ),
         (
             "gpio_controller safety status",
-            "bump, cliff, ir, estop, shutdown (5 topics)",
+            "estop, shutdown, bump, cliff, ir (5 topics)",
             DEFAULT_GPIO_SAFETY_STATUS_HZ,
         ),
         (
-            "gpio_controller yaw status",
+            "gpio_controller IMU status",
             "yaw_velocity, yaw_heading (2 topics)",
-            DEFAULT_GPIO_YAW_STATUS_HZ,
+            DEFAULT_GPIO_IMU_STATUS_HZ,
         ),
     )
     recommendations: list[ChildFrequencyRecommendation] = []

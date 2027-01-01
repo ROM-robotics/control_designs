@@ -25,8 +25,8 @@ Desktop ပေါ်ရှိ `Control Designer` icon ကို double-click လ
 - `F11` နဲ့ full screen ဝင်/ထွက် လုပ်နိုင်ပါတယ်။ `Esc` နဲ့ full screen ထွက်နိုင်ပါတယ်။
 - Tab တစ်ခုချင်းစီအလိုက် ဘယ်ဘက် INPUT card နဲ့ ညာဘက် RESULTS table ပြောင်းလဲပါတယ် —
   - **MCU** — Motor time constant `τ` (ms) ထည့်ပါ။ Results table မှာ Motor bandwidth, Usable sample frequency (10×–20× f_BW), Max sample frequency, Sample period range နဲ့ Debug log frequency တို့ကို ပြပါတယ်။ `Max sample frequency` ကို အခြေခံပြီး ဘယ်အပိုင်းအခြားကို သုံးမလဲ ဆုံးဖြတ်နိုင်ပါတယ်။
-  - **UART / USB** — User သုံးမည့် sample frequency `f_s` (Hz) ကိုသာ ထည့်ပါ။ ဥပမာ `200`။ Results table မှာ Protocol 2 (PC 32 B + MCU 72 B, 8N1, 20% reserve + 1 ms overhead) အရ လိုအပ်သော minimum baud, recommended standard baud, recommended control rate, max supported frequency, cycle budget usage နဲ့ data/handshake timeout အကြံပြုချက်များကို ပြပါတယ်။ ဒီ tab မှာ motor bandwidth မလိုအပ်ပါ။
-  - **ROS 2 Control** — Sample frequency `f_s` (Hz) ကို ထည့်ပါ။ Results table မှာ `controller_manager.update_rate`, recommended baud rate, max child publish rate နဲ့ JSB / odom / cmd_vel နှင့် GPIO slow/safety/yaw publish rate caps များကို ပြပါတယ်။
+  - **UART / USB** — User သုံးမည့် sample frequency `f_s` (Hz) ကိုသာ ထည့်ပါ။ ဥပမာ `100`။ Results table မှာ Protocol 2 (PC 32 B + MCU 72 B, 8N1, 20% reserve + 1 ms overhead) အရ လိုအပ်သော minimum baud, recommended standard baud, recommended control rate, max supported frequency, cycle budget usage နဲ့ data/handshake timeout အကြံပြုချက်များကို ပြပါတယ်။ ဒီ tab မှာ motor bandwidth မလိုအပ်ပါ။
+  - **ROS 2 Control** — Sample frequency `f_s` (Hz) ကို ထည့်ပါ။ Results table မှာ `controller_manager.update_rate`, recommended baud rate, max child publish rate နဲ့ JSB / odom / cmd_vel နှင့် GPIO IO/power/safety/IMU publish rate caps များကို ပြပါတယ်။
   - **Navigation** — Input မလိုအပ်ပါ။ Fixed outer-loop guideline ဖြစ်တဲ့ 5–20 Hz range, 10 Hz recommended rate, 20 Hz max rate နဲ့ controller_manager coupling ကို table နဲ့ ပြပါတယ်။
 - Input box ကို နှိပ်ပြီး စာရိုက်နိုင်ပါတယ်။ `Calculate` button သို့မဟုတ် Enter နှိပ်ခြင်းအပြင် စာရိုက်နေစဉ်လည်း table က အလိုအလျောက် update ဖြစ်ပါတယ်။
 - `τ` နဲ့ sample frequency `f_s` တို့ကို သီးခြား သိမ်းထားပြီး tab ပြန်ပြောင်းလျှင် သက်ဆိုင်ရာ input ကို ပြန်ပြပါတယ်။ Resize လုပ်ပြီးနောက်လည်း active tab, input value နဲ့ focus ကို ထိန်းထားပါတယ်။
@@ -41,21 +41,21 @@ Desktop ပေါ်ရှိ `Control Designer` icon ကို double-click လ
 - Max sample frequency — ခန့်မှန်း `63.66 Hz`
 - Sample period range — ခန့်မှန်း `15.71–31.42 ms`
 
-**UART / USB tab — sample frequency `200 Hz`**
+**UART / USB tab — sample frequency `100 Hz`**
 
-- Required minimum baud — ခန့်မှန်း `346.7 kbps`
-- Recommended baud rate — `460800 bps`
-- Recommended control rate — `200.0 Hz`
-- Max supported frequency — ခန့်မှန်း `245.6 Hz`
-- Cycle budget usage — `65.1%` (`3.257 / 5.000 ms`, slack `1.743 ms`)
+- Required minimum baud — ခန့်မှန်း `148.6 kbps`
+- Recommended baud rate — `230400 bps`
+- Recommended control rate — `100.0 Hz`
+- Max supported frequency — ခန့်မှန်း `145.1 Hz`
+- Cycle budget usage — `55.1%` (`5.514 / 10.000 ms`, slack `4.486 ms`)
 
-**ROS 2 Control tab — sample frequency `200 Hz`**
+**ROS 2 Control tab — sample frequency `100 Hz`**
 
-- Controller update rate — `200.0 Hz`
-- Recommended baud rate — `460800 bps`
+- Controller update rate — `100.0 Hz`
+- Recommended baud rate — `230400 bps`
 - Max child publish rate — `≤ 100.0 Hz`
 - JSB / odom / cmd_vel — `≤ 50.00 Hz`
-- GPIO slow / safety / yaw — `≤ 1.000 Hz` / `≤ 10.00 Hz` / `≤ 100.0 Hz`
+- GPIO IO / power / safety / IMU — `≤ 1.000 Hz` / `≤ 1.000 Hz` / `≤ 10.00 Hz` / `≤ 100.0 Hz`
 
 **Sample frequency ကြီးလွန်းလျှင် — ဥပမာ `500 Hz`**
 

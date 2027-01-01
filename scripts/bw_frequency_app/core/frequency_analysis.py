@@ -279,19 +279,24 @@ def build_ros2_child_rate_rows(design) -> TableRows:
             "joint_state_broadcaster · odometry · cmd_vel",
         ),
         make_table_row(
-            "GPIO slow status",
-            format_child_rate_cap(design.child_gpio_slow_hz),
-            "13 topics · default 1 Hz",
+            "GPIO IO status",
+            format_child_rate_cap(design.child_gpio_io_hz),
+            "10 topics · io_status_publish_rate_hz · default 1 Hz",
+        ),
+        make_table_row(
+            "GPIO power status",
+            format_child_rate_cap(design.child_gpio_power_hz),
+            "3 topics · power_status_publish_rate_hz · default 1 Hz",
         ),
         make_table_row(
             "GPIO safety status",
             format_child_rate_cap(design.child_gpio_safety_hz),
-            "5 topics · default 10 Hz",
+            "5 topics · safety_status_publish_rate_hz · default 10 Hz",
         ),
         make_table_row(
-            "GPIO yaw status",
-            format_child_rate_cap(design.child_gpio_yaw_hz),
-            "2 topics · default 100 Hz",
+            "GPIO IMU status",
+            format_child_rate_cap(design.child_gpio_imu_hz),
+            "2 topics · imu_status_publish_rate_hz · default 100 Hz",
         ),
     )
 

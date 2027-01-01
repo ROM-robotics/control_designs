@@ -8,10 +8,10 @@
 
 ```mermaid
 graph TB
-    subgraph "Controller Manager (200 Hz)"
+    subgraph "Controller Manager (100 Hz)"
         JSB["joint_state_broadcaster\n→ topic_tools throttle 50 Hz"]
         DDC["diffbot_base_controller\npublish_rate 50 Hz"]
-        GC["gpio_controller\nslow 1 Hz / safety 10 Hz / yaw 100 Hz"]
+        GC["gpio_controller\nIO 1 Hz / power 1 Hz / safety 10 Hz / IMU 100 Hz"]
     end
 
     subgraph "Hardware Interface"
@@ -72,8 +72,8 @@ graph LR
         SC["/gpio_controller/estop,shutdown/command\nFloat32 ×2"]
     end
 
-    MCU -- "25 tokens\n(rpm,enc,gpio,sensor,chksum)" --> READ
-    WRITE -- "15 tokens\n(rpm,gpio,chksum)" --> MCU
+    MCU -- "72 B MCU_DATA\n(Protocol 2 binary + checksum)" --> READ
+    WRITE -- "32 B PC_DATA\n(Protocol 2 binary + checksum)" --> MCU
 
     READ --> JSB --> JS
     READ --> DDC
@@ -120,7 +120,7 @@ graph LR
 
 ---
 
-## Read/Write Cycle (200 Hz)
+## Read/Write Cycle (100 Hz)
 
 ```mermaid
 sequenceDiagram
@@ -130,22 +130,22 @@ sequenceDiagram
     participant DDC as DiffDrive Controller
     participant GC as GPIO Controller
 
-    loop Every 5ms (200 Hz)
+    loop Every 10ms (100 Hz)
         CM->>HW: read() (timeout_ms = 3 ms)
         HW->>MCU: Serial ReadByte frame
-        MCU-->>HW: 25 tokens (rpm, enc, gpio, sensors, checksum)
+        MCU-->>HW: 72 B MCU_DATA (binary + checksum)
         HW->>HW: Verify checksum + update wheel pos/vel + gpio_states[0..19]
 
         CM->>DDC: update()
         DDC-->>DDC: Publish /odom, /tf @ 50 Hz
 
         CM->>GC: update()
-        GC-->>GC: Publish slow 13 @ 1 Hz, safety 5 @ 10 Hz, yaw 2 @ 100 Hz
+        GC-->>GC: Publish IO 10 + power 3 @ 1 Hz, safety 5 @ 10 Hz, IMU 2 @ 100 Hz
         GC-->>GC: Read 12× command subscriptions
 
         CM->>HW: write()
         HW->>HW: rad/s → RPM + gpio_commands → transmit_data + checksum
-        HW->>MCU: Serial Write 15 tokens
+        HW->>MCU: Serial Write 32 B PC_DATA (binary + checksum)
     end
 ```
 
@@ -236,7 +236,7 @@ stateDiagram-v2
 
 ```mermaid
 graph LR
-    subgraph "MCU → PC (25 tokens)"
+    subgraph "MCU → PC (MCU_DATA, 72 bytes)"
         direction LR
         R1["right_rpm"] --> R2["left_rpm"]
         R2 --> R3["right_enc"]
@@ -269,7 +269,7 @@ graph LR
 
 ```mermaid
 graph LR
-    subgraph "PC → MCU (15 tokens)"
+    subgraph "PC → MCU (PC_DATA, 32 bytes)"
         direction LR
         T1["right_desire_rpm"] --> T2["left_desire_rpm"]
         T2 --> T3["led1..4"]
@@ -310,7 +310,7 @@ graph TB
     DDC -- "/odom · 50 Hz" --> TUI
     DDC -- "/tf · 50 Hz" --> NAV
     JSB -- "/joint_states · 50 Hz" --> TUI
-    GC -- "slow 1 Hz / safety 10 Hz / yaw 100 Hz" --> TUI
+    GC -- "IO/power 1 Hz / safety 10 Hz / IMU 100 Hz" --> TUI
     APP -- "/cmd_vel · 50 Hz" --> DDC
     APP -- "led/gpio\ncommand" --> GC
 

@@ -1,6 +1,6 @@
 controller_manager:
   ros__parameters:
-    update_rate: 200  # Hz
+    update_rate: 100  # Hz
 
     joint_state_broadcaster:
       type: joint_state_broadcaster/JointStateBroadcaster
@@ -67,9 +67,11 @@ diffbot_base_controller:
 
 gpio_controller:
   ros__parameters:
-    slow_status_publish_rate_hz: 1.0
-    safety_status_publish_rate_hz: 10.0
-    yaw_status_publish_rate_hz: 100.0
+    # Publication rates are capped by controller_manager.update_rate (100 Hz here).
+    io_status_publish_rate_hz: 1.0       # led1-4, gpio1-4, adc1-2 (10 topics)
+    power_status_publish_rate_hz: 1.0    # temperature, volt, ampere (3 topics)
+    safety_status_publish_rate_hz: 10.0  # estop, shutdown, bump, cliff, ir (5 topics)
+    imu_status_publish_rate_hz: 100.0    # yaw_velocity, yaw_heading (2 topics)
     inputs:
      - led1/digital_status
      - led2/digital_status

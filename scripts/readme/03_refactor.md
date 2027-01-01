@@ -40,7 +40,7 @@
 - Input card ကို active tab အလိုက် ပြောင်းပါတယ် — MCU tab တွင် `τ` (ms), UART/USB နှင့် ROS 2 Control tab များတွင် sample frequency `f_s` (Hz), Navigation tab တွင် input မလိုအပ်သော guide card ကို ပြပါတယ်။
 - `τ` variable နှင့် sample frequency variable ကို သီးခြား သိမ်းထားပြီး tab ပြောင်းလျှင် သက်ဆိုင်ရာ entry ကို ပြန်ချိတ်ပေးပါတယ်။ UART/USB နှင့် ROS 2 Control tab နှစ်ခုက sample frequency တစ်ခုတည်းကို မျှသုံးပါတယ်။
 - Tab ပြောင်းလျှင် background/header/tab bar ကို မပြန်ဆွဲဘဲ `tab_content` tag ပါ input card နှင့် results table ကိုသာ ဖျက်ပြီး အသစ်ပြန်ဆောက်ပါတယ်။ ဒါကြောင့် tab switch မြန်ဆန်ပါတယ်။
-- Results ကို formula card ၃ ခုအစား ၃ column (`PARAMETER`, `RECOMMENDATION`, `NOTE`) ပါ table အဖြစ် ပြပါတယ်။ ရွေးထားတဲ့ tab အလိုက် row count (MCU 5, UART/USB 7, ROS 2 Control 7, Navigation 4) နှင့် row height ကို table bounds အတွင်း အလိုအလျောက် ချိန်ညှိပါတယ်။
+- Results ကို formula card ၃ ခုအစား ၃ column (`PARAMETER`, `RECOMMENDATION`, `NOTE`) ပါ table အဖြစ် ပြပါတယ်။ ရွေးထားတဲ့ tab အလိုက် row count (MCU 5, UART/USB 7, ROS 2 Control 8, Navigation 4) နှင့် row height ကို table bounds အတွင်း အလိုအလျောက် ချိန်ညှိပါတယ်။
 - Recommended baud/frequency row များကို accent yellow bar/value ဖြင့်လည်းကောင်း warning row များကို orange bar/value ဖြင့်လည်းကောင်း ပြပါတယ်။
 - UART/USB နှင့် ROS 2 Control တွက်ချက်မှု algorithm များကို UI code ထဲ မထည့်ဘဲ `core/uart_link_math.py`, `core/ros2_control_frequency_math.py`, `core/sample_frequency_input.py` module များအဖြစ် သီးခြားခွဲထားပါတယ်။ `frequency_analysis.py` က table row စာသားများအဖြစ် format လုပ်ပါတယ်။
 - Input card ကို card အမြင့်အတွင်း အံဝင်အောင် metric များကို လိုအပ်သလို အနည်းငယ် compress လုပ်ပြီး status message ကို card အောက်ခြေမှာ bottom-anchor လုပ်ထားပါတယ်။
@@ -56,7 +56,7 @@
 - Resize လုပ်ပြီးနောက် focus, cursor value, active tab နှင့် input value ထိန်းထားခြင်း
 - 900×580, 1180×760, 1600×900 size များတွင် placeholder/normal/extreme values အားလုံးအတွက် table cell text များ row bounds နှင့် card bounds အတွင်း နေရာချထားနိုင်ပြီး cell overlap/overflow မရှိခြင်း
 - `τ = 50 ms` ထည့်ပြီး MCU table တွင် `3.183 Hz`, `31.8–63.7 Hz`, `63.66 Hz`, `15.71–31.42 ms` ရခြင်း
-- `f_s = 200 Hz` ထည့်ပြီး UART/USB table တွင် `346.7 kbps`, `460800 bps`, `200.0 Hz`, `245.6 Hz`, `65.1%` ရခြင်း; ROS 2 Control table တွင် `200.0 Hz`, `460800 bps`, `≤ 100.0 Hz` နှင့် child caps များ ရခြင်း
+- `f_s = 100 Hz` ထည့်ပြီး UART/USB table တွင် `148.6 kbps`, `230400 bps`, `100.0 Hz`, `145.1 Hz`, `55.1%` ရခြင်း; ROS 2 Control table တွင် `100.0 Hz`, `230400 bps`, `≤ 100.0 Hz` နှင့် GPIO IO/power/safety/IMU child caps များ ရခြင်း
 - `f_s = 500 Hz` ထည့်ပြီး standard baud မလုံလောက်တဲ့ warning row များနှင့် `≤ 375.9 Hz` အကြံပြုချက် ပေါ်ခြင်း
 - Checklist dialog ဖွင့်/ပိတ်ခြင်းနှင့် scrollbar အလုပ်လုပ်ခြင်း
 

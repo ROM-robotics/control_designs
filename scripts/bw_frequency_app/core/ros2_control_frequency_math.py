@@ -10,9 +10,10 @@ from bw_frequency_app.core.uart_link_math import UartLinkDesign
 DEFAULT_JOINT_STATE_BROADCASTER_HZ = 50.0
 DEFAULT_DIFFBOT_PUBLISH_RATE_HZ = 50.0
 DEFAULT_CMD_VEL_HZ = 50.0
-DEFAULT_GPIO_SLOW_STATUS_HZ = 1.0
+DEFAULT_GPIO_IO_STATUS_HZ = 1.0
+DEFAULT_GPIO_POWER_STATUS_HZ = 1.0
 DEFAULT_GPIO_SAFETY_STATUS_HZ = 10.0
-DEFAULT_GPIO_YAW_STATUS_HZ = 100.0
+DEFAULT_GPIO_IMU_STATUS_HZ = 100.0
 
 
 @dataclass(frozen=True)
@@ -25,9 +26,10 @@ class Ros2ControlDesign:
     max_supported_frequency_hz: float
     cycle_period_ms: float
     child_joint_state_odom_cmd_hz: float
-    child_gpio_slow_hz: float
+    child_gpio_io_hz: float
+    child_gpio_power_hz: float
     child_gpio_safety_hz: float
-    child_gpio_yaw_hz: float
+    child_gpio_imu_hz: float
     maximum_child_publish_hz: float
 
 
@@ -70,23 +72,28 @@ def build_ros2_control_design(
         DEFAULT_CMD_VEL_HZ,
         recommended_cm_hz,
     )
-    child_gpio_slow_hz = clamp_rate_to_controller_manager(
-        DEFAULT_GPIO_SLOW_STATUS_HZ,
+    child_gpio_io_hz = clamp_rate_to_controller_manager(
+        DEFAULT_GPIO_IO_STATUS_HZ,
+        recommended_cm_hz,
+    )
+    child_gpio_power_hz = clamp_rate_to_controller_manager(
+        DEFAULT_GPIO_POWER_STATUS_HZ,
         recommended_cm_hz,
     )
     child_gpio_safety_hz = clamp_rate_to_controller_manager(
         DEFAULT_GPIO_SAFETY_STATUS_HZ,
         recommended_cm_hz,
     )
-    child_gpio_yaw_hz = clamp_rate_to_controller_manager(
-        DEFAULT_GPIO_YAW_STATUS_HZ,
+    child_gpio_imu_hz = clamp_rate_to_controller_manager(
+        DEFAULT_GPIO_IMU_STATUS_HZ,
         recommended_cm_hz,
     )
     maximum_child_publish_hz = max(
         child_joint_state_odom_cmd_hz,
-        child_gpio_slow_hz,
+        child_gpio_io_hz,
+        child_gpio_power_hz,
         child_gpio_safety_hz,
-        child_gpio_yaw_hz,
+        child_gpio_imu_hz,
     )
     return Ros2ControlDesign(
         input_sample_hz=float(sample_frequency_hz),
@@ -97,8 +104,9 @@ def build_ros2_control_design(
         max_supported_frequency_hz=uart_design.max_supported_frequency_hz,
         cycle_period_ms=cycle_period_ms,
         child_joint_state_odom_cmd_hz=child_joint_state_odom_cmd_hz,
-        child_gpio_slow_hz=child_gpio_slow_hz,
+        child_gpio_io_hz=child_gpio_io_hz,
+        child_gpio_power_hz=child_gpio_power_hz,
         child_gpio_safety_hz=child_gpio_safety_hz,
-        child_gpio_yaw_hz=child_gpio_yaw_hz,
+        child_gpio_imu_hz=child_gpio_imu_hz,
         maximum_child_publish_hz=maximum_child_publish_hz,
     )

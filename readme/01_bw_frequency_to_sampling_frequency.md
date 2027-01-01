@@ -90,7 +90,7 @@ T_s \leq \frac{\tau}{10}
 f_s \geq 10 \sim 20 \times f_{BW}
 $$
 
-ဥပမာ $\tau = 0.05\,\text{s}$ ဖြစ်လျှင် $T_s \leq 5\,\text{ms}$ ဖြစ်သဖြင့် $f_s \geq 200\,\text{Hz}$ ကို Initial Target အဖြစ် စဉ်းစားနိုင်သည်။ ဤအချိုးများသည် Universal Rule မဟုတ်ဘဲ Closed-loop Bandwidth, Phase Margin, Delay နှင့် Computational Constraints များကိုပါ စစ်ဆေးရသည်။
+ဥပမာ $\tau = 0.05\,\text{s}$ ဖြစ်လျှင် $T_s \leq 5\,\text{ms}$ ဖြစ်သဖြင့် $f_s \geq 100 \sim 200\,\text{Hz}$ ကို Initial Design Range အဖြစ် စဉ်းစားနိုင်သည်။ လက်ရှိ firmware Version 4 နှင့် `controller_manager` သည် **100 Hz** ($T_s = 10\,\text{ms}$) ဖြင့် run သည်။ ဤအချိုးများသည် Universal Rule မဟုတ်ဘဲ Closed-loop Bandwidth, Phase Margin, Delay နှင့် Computational Constraints များကိုပါ စစ်ဆေးရသည်။
 
 ### $\color{cyan}{\text{Control Bandwidth ကို Motor ဥပမာဖြင့် ရှင်းလင်းခြင်း}}$
 
@@ -117,7 +117,7 @@ $$
 f_s \geq 10 \sim 20 \times f_{BW} = 100 \sim 200\,\text{Hz}
 $$
 
-ဟု ရသည်။ ဥပမာ $f_s = 200\,\text{Hz}$ ($T_s = 5\,\text{ms}$) ရွေးလျှင် 10 Hz ရဲ့ တစ်ပတ် (100 ms) အတွင်း Control Calculation 20 ကြိမ် ရနိုင်သည်။ $f_s = 200\,\text{Hz}$ သည် Motor ရဲ့ Response Bandwidth ကို 200 Hz ဖြစ်စေခြင်းမဟုတ်ဘဲ $f_{BW} = 10\,\text{Hz}$ ကို အကောင်အထည်ဖော်နိုင်ရန် လုံလောက်သော Sampling ဖြစ်စေခြင်းသာ ဖြစ်သည်။
+ဟု ရသည်။ လက်ရှိ design ဖြစ်သော $f_s = 100\,\text{Hz}$ ($T_s = 10\,\text{ms}$) ရွေးလျှင် 10 Hz ရဲ့ တစ်ပတ် (100 ms) အတွင်း Control Calculation 10 ကြိမ် ရနိုင်သည်။ $f_s = 100\,\text{Hz}$ သည် Motor ရဲ့ Response Bandwidth ကို 100 Hz ဖြစ်စေခြင်းမဟုတ်ဘဲ $f_{BW} = 5 \sim 10\,\text{Hz}$ ကို အကောင်အထည်ဖော်နိုင်ရန် လုံလောက်သော Sampling ဖြစ်စေခြင်းသာ ဖြစ်သည်။
 
 | အချက် | Motor ဥပမာ တန်ဖိုး |
 | --- | --- |
@@ -125,8 +125,8 @@ $$
 | Closed-loop Time Constant $\tau_{cl}$ | ≈ 15.9 ms |
 | 63% / 90% Rise Time | ≈ 16 ms / ≈ 35 ms |
 | လိုအပ်သော Sampling Frequency | 100–200 Hz |
-| ရွေးချယ်သည့် $f_s$ / $T_s$ | 200 Hz / 5 ms |
-| 10 Hz တစ်ပတ်အတွင်း Control Update | 20 ကြိမ် |
+| ရွေးချယ်သည့် $f_s$ / $T_s$ (current design) | 100 Hz / 10 ms |
+| 10 Hz တစ်ပတ်အတွင်း Control Update | 10 ကြိမ် |
 
 > မှတ်ချက် — $\tau = 0.05\,\text{s}$ ရှိသော Motor ၏ Open-loop Bandwidth သည် $1/(2\pi\tau) \approx 3.2\,\text{Hz}$ ခန့်ဖြစ်သည်။ Feedback ဖြင့် Closed-loop Bandwidth ကို 10 Hz အထိ တင်နိုင်သော်လည်း Actuator စွမ်းရည်၊ Delay၊ Stability နှင့် Noise များကို မဖြစ်မနေ စစ်ဆေးရမည်။
 
@@ -149,7 +149,7 @@ $$
 
 - **Main Loop 100 Hz** သည် သင့် STM32F4 ရဲ့ အဓိက Control Loop Sampling Frequency ဖြစ်သည်။
 - ဒါပေမဲ့ Loop ထဲက Sensor တစ်ခုချင်းစီနှင့် Communication ရဲ့ Update Rate သည် ၎င်းတို့ကို အမှန်တကယ် မည်မျှ မကြာခဏ ဖတ်/ပို့သည်ကို ကြည့်ရမည်။ အားလုံးကို 100 Hz ဟု အလွယ်တကူ မသတ်မှတ်သင့်ပါ။
-- UART Baud Rate (ဥပမာ 115200) နှင့် PWM Frequency တို့သည် Sampling Frequency မဟုတ်ပါ။
+- UART Baud Rate (လက်ရှိ 460800) နှင့် PWM Frequency တို့သည် Sampling Frequency မဟုတ်ပါ။
 
 ### $\color{cyan}{\text{100 Hz နဲ့ လုံလောက်ပါသလား}}$
 
@@ -178,7 +178,7 @@ $$
 
 သင့်ရဲ့ 60 µs ဟာ "တွက်ချက် + ပို့ဆောင်" လို့ ဆိုထားတာကြောင့် ပို့ဆောင်မှုကို Wire ပေါ် အပြီးပို့တဲ့အထိ ဆိုလိုတာလား၊ ဒါမှမဟုတ် Send Function/DMA စတင်ခေါ်တဲ့အထိသာ ဆိုလိုတာလား ခွဲကြည့်ရမည်။
 
-- 115200 baud UART နဲ့ 20-byte packet တစ်ခုပို့ဖို့ Transmission Time က $1.736\,\text{ms}$ ကြာသဖြင့် 60 µs ထဲ မပါဝင်နိုင်ပါ။
+- 460800 baud UART နဲ့ Protocol 2 sequential exchange (104 B = PC 32 B + MCU 72 B) ပို့ဖို့ Transmission Time က $2.257\,\text{ms}$ ကြာသဖြင့် 60 µs ထဲ မပါဝင်နိုင်ပါ။
 - ထို့ကြောင့် 60 µs သည် Computation Time (သို့) Send/DMA စတင်သည့်အထိ Latency ဖြစ်နိုင်သည်။
 
 ### $\color{cyan}{\text{100 Hz Loop နှင့် နှိုင်းယှဉ်ခြင်း}}$
@@ -188,7 +188,7 @@ $$
 - CPU Utilization — $U = C/T_s = 60/10000 = 0.006 = 0.6\%$
 - Slack Time — $T_s - C = 9.94\,\text{ms}$
 
-200 Hz ($T_s = 5\,\text{ms}$) ဖြစ်လျှင် $U = 60/5000 = 1.2\%$ ဖြစ်မည်။ ထို့ကြောင့် 60 µs သည် **Sampling Time မဟုတ်ပါ**၊ **Sampling Frequency လည်း မဟုတ်ပါ**။ ၎င်းသည် Control Task ၏ Execution Time သာဖြစ်ပြီး 100 Hz Loop အတွက် အချိန်အများကြီး ကျန်နေသေးသည်။ အဆိုးဆုံးကြာချိန် (WCET) နှင့် Timing Jitter ကိုပါ တိုင်းတာထားသင့်သည်။
+Sampling rate $200\,\text{Hz}$ ($T_s = 5\,\text{ms}$) ဖြစ်လျှင် $U = 60/5000 = 1.2\%$ ဖြစ်မည် (လက်ရှိ 100 Hz မဟုတ်ပါ)။ ထို့ကြောင့် 60 µs သည် **Sampling Time မဟုတ်ပါ**၊ **Sampling Frequency လည်း မဟုတ်ပါ**။ ၎င်းသည် Control Task ၏ Execution Time သာဖြစ်ပြီး 100 Hz Loop အတွက် အချိန်အများကြီး ကျန်နေသေးသည်။ အဆိုးဆုံးကြာချိန် (WCET) နှင့် Timing Jitter ကိုပါ တိုင်းတာထားသင့်သည်။
 
 ## $\color{red}{\text{Q3. Data Sheet မရှိဘဲ Bandwidth Frequency ကို ဘယ်လိုတွက်မလဲ}}$
 
@@ -305,7 +305,7 @@ Tracking အတွက် **မသင့်တော်ပါ**။ Bandwidth $f_{
 
 2. **Response တစ်ခုမပြီးမီ Update များစွာ ရရှိရန်**
    - Motor Response Time Constant $\tau_{cl}$ သို့မဟုတ် Rise Time အတွင်း Control Update 10–20 ကြိမ်ခန့် ရရှိသည်
-   - ဥပမာ $f_{BW} = 10\,\text{Hz}$ ဆိုလျှင် တစ်ပတ် 100 ms ဖြစ်ပြီး $f_s = 200\,\text{Hz}$ မှာ Update 20 ကြိမ် ရသည်
+   - ဥပမာ $f_{BW} = 5\,\text{Hz}$ ဆိုလျှင် တစ်ပတ် 200 ms ဖြစ်ပြီး $f_s = 100\,\text{Hz}$ မှာ Update 20 ကြိမ် ရသည်
    - ထို့ကြောင့် Error ဖြစ်ပေါ်လာသည့်အခါ Motor Response မပြီးဆုံးမီ Controller က ထပ်ခါတလဲလဲ တွက်ချက်ပြီး ပြုပြင်နိုင်သည်
 
 3. **Discrete Controller ကို Continuous Design နှင့် နီးစေရန်**
@@ -316,7 +316,7 @@ Tracking အတွက် **မသင့်တော်ပါ**။ Bandwidth $f_{
 4. **Command Frequency နှင့် Update Rate မတူခြင်း**
    - Command Waveform ၏ Frequency သည် $f_{BW}$ အောက်တွင်သာ ထားသင့်သည်
    - သို့သော် Controller Update Rate $f_s$ သည် $10 \sim 20 \times f_{BW}$ ဖြစ်သင့်သည်
-   - ဆိုလိုသည်မှာ Motor ကို 200 Hz ဖြင့် လှုပ်ရှားစေခြင်းမဟုတ်ဘဲ 10 Hz Response ကို 200 Hz Update ဖြင့် ထိန်းချုပ်ခြင်း ဖြစ်သည်
+   - ဆိုလိုသည်မှာ Motor ကို 100 Hz ဖြင့် လှုပ်ရှားစေခြင်းမဟုတ်ဘဲ 5–10 Hz Response ကို 100 Hz Update ဖြင့် ထိန်းချုပ်ခြင်း ဖြစ်သည်
 
 ### $\color{cyan}{\text{Motor ဥပမာဖြင့် နှိုင်းယှဉ်ခြင်း}}$
 
@@ -326,9 +326,9 @@ $f_{BW} = 10\,\text{Hz}$ ရှိသော Motor အတွက် —
 | --- | --- |
 | Motor Bandwidth | 10 Hz (တစ်ပတ် 100 ms) |
 | လိုအပ်သော Sampling Frequency | 100–200 Hz |
-| ရွေးချယ်သည့် Sampling Frequency | 200 Hz ($T_s = 5\,\text{ms}$) |
-| 10 Hz တစ်ပတ်အတွင်း Update | 20 ကြိမ် |
-| Motor ရဲ့ တကယ့် Response Bandwidth | 10 Hz အတိုင်းပဲ (200 Hz မဟုတ်) |
+| ရွေးချယ်သည့် Sampling Frequency (current design) | 100 Hz ($T_s = 10\,\text{ms}$) |
+| 10 Hz တစ်ပတ်အတွင်း Update | 10 ကြိမ် |
+| Motor ရဲ့ တကယ့် Response Bandwidth | 10 Hz အတိုင်းပဲ (100 Hz မဟုတ်) |
 
 > မှတ်ချက် — $20\times$ သည် Universal Rule မဟုတ်ပါ။ Computation Delay နည်းပြီး Phase Margin လုံလောက်လျှင် $10\times$ ဖြင့်လည်း ရနိုင်သည်။ Sampling Frequency ကို မြှင့်ခြင်းက Motor Bandwidth ကို မြှင့်မပေးနိုင်ပါ။ Motor Bandwidth ကို တင်လိုလျှင် Controller Tuning, Delay လျှော့ချမှု၊ Current Loop နှင့် Hardware စွမ်းရည်ကို ကိုင်တွယ်ရမည်။
 
